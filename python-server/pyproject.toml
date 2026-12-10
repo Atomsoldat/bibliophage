@@ -27,7 +27,7 @@ dependencies = [
     "psycopg>=3.2.10,<4",
     "connect-python>=0.7.1,<0.8",
     "protoc-gen-connect-python>=0.7.1,<0.8",
-    "docling>=2.91.0,<3",
+    "docling>=2.158.0,<2.159",
     "pymupdf>=1.26.1,<2",
     "datasets>=2.16.0",
     # torch is required but comes from a variant extra below (cpu/gpu/rocm)
