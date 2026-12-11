@@ -74,6 +74,7 @@ sources = ["src"]
 # uv tries to unify all extras in one lockfile solve and sees torch needing
 # three different indexes simultaneously, which it rejects as a conflict.
 [tool.uv]
+# basically: pick one, you can't pick more than one
 conflicts = [
     [
         { extra = "cpu" },

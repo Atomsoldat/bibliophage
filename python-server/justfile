@@ -8,6 +8,28 @@ extra := env("GPU_VENDOR", "cpu")
 # means "no extra" so we just run without one.
 extra_flag := if extra == "" { "" } else { "--extra " + extra }
 
+# i am tired of ML dependency wrangling, man
+# we use this function to try and figure out what the environment supports
+detect-backend:
+    @if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then \
+        echo gpu; \
+    elif command -v rocminfo >/dev/null && rocminfo >/dev/null 2>&1; then \
+        echo rocm; \
+    else \
+        echo cpu; \
+    fi
+
+# this is the target sync, with a single argument called backend, which defaults to auto
+sync backend="auto":
+    @if [ "{{backend}}" = "auto" ]; then \
+        BACKEND=$(just detect-backend); \
+        echo "Detected backend: $BACKEND"; \
+    else \
+        BACKEND={{backend}}; \
+    fi; \
+    uv sync --extra "$BACKEND" --extra dev
+
+
 dev:
     uv run {{extra_flag}} python -m uvicorn --reload server:api_server
 
