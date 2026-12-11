@@ -1,40 +1,27 @@
 # Keep all __pycache__ dirs out of the source tree, mirrored under one root.
 export PYTHONPYCACHEPREFIX := justfile_directory() + "/.pycache"
 
-# GPU variant: cpu (default), gpu (NVIDIA), rocm (AMD)
-extra := env("GPU_VENDOR", "cpu")
-
-# Build the --extra flag only when a variant is set; empty GPU_VENDOR
-# means "no extra" so we just run without one.
-extra_flag := if extra == "" { "" } else { "--extra " + extra }
-
 # i am tired of ML dependency wrangling, man
-# we use this function to try and figure out what the environment supports
-detect-backend:
-    @if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then \
-        echo gpu; \
+# we use this variable to try and figure out what the environment supports
+backend := shell('if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then \
+        echo cuda; \
     elif command -v rocminfo >/dev/null && rocminfo >/dev/null 2>&1; then \
         echo rocm; \
     else \
         echo cpu; \
     fi
+    ')
 
-# this is the target sync, with a single argument called backend, which defaults to auto
-sync backend="auto":
-    @if [ "{{backend}}" = "auto" ]; then \
-        BACKEND=$(just detect-backend); \
-        echo "Detected backend: $BACKEND"; \
-    else \
-        BACKEND={{backend}}; \
-    fi; \
-    uv sync --extra "$BACKEND" --extra dev
-
+# install dependencies
+# use the automatically determined backend to tell uv which extra dependencies are needed
+sync:
+    uv sync --extra {{backend}} --extra dev
 
 dev:
-    uv run {{extra_flag}} python -m uvicorn --reload server:api_server
+    uv run --extra {{backend}} python -m uvicorn --reload server:api_server
 
 test *args:
-    uv run {{extra_flag}} --extra dev pytest tests {{args}}
+    uv run --extra {{backend}} --extra dev pytest tests {{args}}
 
 lint: linter types deps ded
 
@@ -51,7 +38,7 @@ ded:
     uv run --extra dev vulture . --exclude bibliophage,.venv,__pycache__,__pytest_cache,.ruff_cache
 
 coverage:
-    uv run {{extra_flag}} --extra dev coverage run -m pytest
+    uv run --extra {{backend}} --extra dev coverage run -m pytest
 
 coverage-report:
     uv run --extra dev coverage report
