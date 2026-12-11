@@ -21,7 +21,7 @@ dc_resource('ollama', labels=['llm'])
 
 local_resource(
     'backend',
-    serve_cmd='cd python-server && GPU_VENDOR={} just dev'.format(gpu_vendor),
+    serve_cmd='cd python-server && just dev',
     # Tilt will automatically reload when these files change
     # fairly sure, that the --reload flag for uvicorn will handle this
     #deps=[
