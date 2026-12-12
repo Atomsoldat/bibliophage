@@ -7,6 +7,12 @@ import { defineConfig } from 'vite'
 
 import vueDevTools from 'vite-plugin-vue-devtools'
 
+// BEGIN TAURI STUFF
+import process from 'node:process'
+const host = process.env.TAURI_DEV_HOST
+// END TAURI STUFF
+
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -16,4 +22,14 @@ export default defineConfig({
     }),
     tailwindcss(),
   ],
+  // BEGIN TAURI STUFF
+  clearScreen: false,
+  server: {
+    port: 1420,
+    strictPort: true,
+    host: host || false,
+    hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
+    watch: { ignored: ['/src-tauri/'] },
+  },
+  // END TAURI STUFF
 })
