@@ -118,13 +118,16 @@ async fn download_file(
     output_file.flush().await?;
 
     // actually verify, that we have downloaded the file we expected
-    let actual = sha256_of_file(&temp_filename).await?;
+    // we don't need to read the file from disk again, because we have continously updated
+    // our hasher-thingamabob; the resulting hash is identical, no matter if it was done
+    // incrementally or all at once
+    let actual = hasher.finalize();
     let actual_hex = hex::encode(actual);
     if actual_hex == expected_sha256 {
         println!("downloaded file has valid sha256sum: '{:?} {}'", final_path, actual_hex);
     }
     else {
-        return Err(anyhow::anyhow!("downloaded file '{:?}' has mismatching sha256sum (expected {}, got {}); check whether the upstream was modified",
+        return Err(anyhow::anyhow!("downloaded file '{:?}' has mismatching sha256sum (expected {}, got {}); check whether the upstream was modified; the file will NOT be deleted",
             final_path, expected_sha256, actual_hex));
     }
 
