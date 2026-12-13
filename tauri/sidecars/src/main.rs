@@ -14,14 +14,12 @@ use tokio::runtime::Runtime;
 //const URL: &str = "https://www.rust-lang.org/logos/rust-logo-512x512.png";
 const URL: &str = "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/main/Ministral-3-14B-Instruct-2512-Q8_0.gguf";
 
-
 // for debugging with just the rust logo
 //const EXPECTED_SHA256: &str = "38c08733444d8673b66e1e9e67420b462dd0e5567bea18d84da7b11d1c8cf118";
 // the actual sha256sum of our model weights
 const EXPECTED_SHA256: &str = "8122acc8df446039d41dd9650dabb024d3c6b8dae6eff336d28ac2bddd3bbc13";
 
 fn main() -> Result<()> {
-
     let runtime = Runtime::new()?;
     // CARGO_MANIFEST_DIR is set by cargo at compile time and points at the
     // directory containing this binary's Cargo.toml — that's tauri/sidecars/.
@@ -31,7 +29,6 @@ fn main() -> Result<()> {
     let download_dir = Path::new(download_dirname);
 
     runtime.block_on(async {
-
         // keep cache/ around; download_file writes into it but doesn't create it
         DirBuilder::new()
             .recursive(true)
@@ -46,8 +43,7 @@ fn main() -> Result<()> {
     })?;
 
     runtime.block_on(async {
-
-        download_file(&URL, download_dir, EXPECTED_SHA256).await?;
+        download_file(URL, download_dir, EXPECTED_SHA256).await?;
         Ok::<(), anyhow::Error>(())
     })?;
 
@@ -79,7 +75,10 @@ async fn download_file(
 
     // If the file already exists with the right hash, we're done.
     if tokio::fs::try_exists(&final_path).await? {
-        println!("validating file sha256sum of {} (this takes a while depending on file size)...", final_path.display());
+        println!(
+            "validating file sha256sum of {} (this takes a while depending on file size)...",
+            final_path.display()
+        );
         let actual = sha256_of_file(&final_path).await?;
         let actual_hex = hex::encode(actual);
         if actual_hex == expected_sha256 {
@@ -95,7 +94,7 @@ async fn download_file(
     }
 
     let client = reqwest::Client::new();
-    
+
     let mut response = client.get(source).send().await?.error_for_status()?;
     let mut hasher = Sha256::new();
 
@@ -105,7 +104,10 @@ async fn download_file(
     let mut os_path = final_path.clone().into_os_string();
     os_path.push(".inprogress");
     let temp_filename = std::path::PathBuf::from(os_path);
-    println!("temporary file will be located under: '{:?}'", temp_filename);
+    println!(
+        "temporary file will be located under: '{:?}'",
+        temp_filename
+    );
     let mut output_file = tokio::fs::File::create(&temp_filename).await?;
 
     while let Some(chunk) = response.chunk().await? {
@@ -124,11 +126,17 @@ async fn download_file(
     let actual = hasher.finalize();
     let actual_hex = hex::encode(actual);
     if actual_hex == expected_sha256 {
-        println!("downloaded file has valid sha256sum: '{:?} {}'", final_path, actual_hex);
-    }
-    else {
-        return Err(anyhow::anyhow!("downloaded file '{:?}' has mismatching sha256sum (expected {}, got {}); check whether the upstream was modified; the file will NOT be deleted",
-            final_path, expected_sha256, actual_hex));
+        println!(
+            "downloaded file has valid sha256sum: '{:?} {}'",
+            final_path, actual_hex
+        );
+    } else {
+        return Err(anyhow::anyhow!(
+            "downloaded file '{:?}' has mismatching sha256sum (expected {}, got {}); check whether the upstream was modified; the file will NOT be deleted",
+            final_path,
+            expected_sha256,
+            actual_hex
+        ));
     }
 
     // close the file before renaming. POSIX would be fine either way,
