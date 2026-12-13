@@ -1,9 +1,12 @@
 use anyhow::Result;
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use tokio::fs;
 use tokio::fs::DirBuilder;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::runtime::Runtime;
-use tokio::io::AsyncWriteExt;
+
+const EXPECTED_SHA256: &str = "8122acc8df446039d41dd9650dabb024d3c6b8dae6eff336d28ac2bddd3bbc13";
 
 fn main() -> Result<()> {
 
@@ -40,7 +43,7 @@ fn main() -> Result<()> {
 
     runtime.block_on(async {
 
-        download_file(url, download_dir).await?;
+        download_file(url, download_dir, EXPECTED_SHA256).await?;
         Ok::<(), anyhow::Error>(())
     })?;
 
@@ -55,27 +58,20 @@ async fn write_file() -> Result<(), anyhow::Error> {
 }
 
 
-async fn download_file(source: &str, destination: &Path) -> Result<(), anyhow::Error> {
-    // don't think we want to create the file in a temp dir first
-    // just ad a `.partial` suffix, and rename afterwards, more efficient
-    // if this tempdir goes out of scope, it gets automatically deleted
-    //let tmp_dir = Builder::new().prefix("example").tempdir()?;
-
-    let client = reqwest::Client::new();
-    let response = client.get(source).send().await?;
-
-    // we are just chaining method invocations
-    // the value of response is of a type that implements a method .url()
-    // that return value then implements a method ... and so on and so forth
-    let filename = response
-        .url()
-        .path_segments()
-        // this block contains several closures; that's an inline function that has access to local variables
-        // we can pass specific parameters to the function as well (closures don't need to have parameters)
-        // the return value of the expression is the return value of the closure
-        // here's what they look like:
-        // |parameter1, ...| <EXPRESSION>
-        .and_then(|segments| segments.last())
+async fn download_file(
+    source: &str,
+    destination: &Path,
+    expected_sha256: &str,
+) -> Result<(), anyhow::Error> {
+    // Extract the filename from the source URL directly so we can check
+    // existence *before* doing any network I/O. This assumes the filename
+    // is at the end of the URL path, which holds for direct HF links and
+    // for typical release tarballs. If the URL redirects to a path with a
+    // different filename, the existence check would be against the wrong
+    // name and we'd fall through to download anyway.
+    let filename = source
+        .rsplit('/')
+        .next()
         .filter(|name| !name.is_empty())
         // TODO: this needs to be written more robustly
         // is there maybe something premade?
@@ -84,6 +80,27 @@ async fn download_file(source: &str, destination: &Path) -> Result<(), anyhow::E
     println!("file to download: '{}'", filename);
     // the path we'll move the finished download into
     let final_path = destination.join(filename);
+
+    // If the file already exists with the right hash, we're done.
+    if tokio::fs::try_exists(&final_path).await? {
+        println!("validating file sha256sum of {} (this takes a while depending on file size)...", final_path);
+        let actual = sha256_of_file(&final_path).await?;
+        let actual_hex = hex::encode(actual);
+        if actual_hex == expected_sha256 {
+            println!("file already present and valid: '{:?}'", final_path);
+            return Ok(());
+        }
+        println!(
+            "file exists at '{:?}' but hash mismatch (expected {}, got {}); re-downloading",
+            final_path, expected_sha256, actual_hex
+        );
+    } else {
+        println!("file does not exist at '{:?}'; downloading", final_path);
+    }
+
+    let client = reqwest::Client::new();
+    let response = client.get(source).send().await?;
+
     // join treats its argument as a path component, not a suffix
     // to add `.inprogress` as a suffix, we need to push onto the underlying OsString
     // before re-wrapping as a PathBuf.
@@ -107,4 +124,20 @@ async fn download_file(source: &str, destination: &Path) -> Result<(), anyhow::E
     println!("renamed to '{:?}'", final_path);
 
     Ok(())
+}
+
+// read in fixed-size chunks instead of loading
+// the whole multi GB thing into memory at once
+async fn sha256_of_file(path: &Path) -> Result<[u8; 32], anyhow::Error> {
+    let mut file = tokio::fs::File::open(path).await?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 64 * 1024]; // 64 KiB chunks
+    loop {
+        let n = file.read(&mut buf).await?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hasher.finalize().into())
 }
