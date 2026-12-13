@@ -6,6 +6,8 @@ use tokio::fs::DirBuilder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::runtime::Runtime;
 
+// for debugging with just the rust logo
+//const EXPECTED_SHA256: &str = "38c08733444d8673b66e1e9e67420b462dd0e5567bea18d84da7b11d1c8cf118";
 const EXPECTED_SHA256: &str = "8122acc8df446039d41dd9650dabb024d3c6b8dae6eff336d28ac2bddd3bbc13";
 
 fn main() -> Result<()> {
@@ -83,7 +85,7 @@ async fn download_file(
 
     // If the file already exists with the right hash, we're done.
     if tokio::fs::try_exists(&final_path).await? {
-        println!("validating file sha256sum of {} (this takes a while depending on file size)...", final_path);
+        println!("validating file sha256sum of {} (this takes a while depending on file size)...", final_path.display());
         let actual = sha256_of_file(&final_path).await?;
         let actual_hex = hex::encode(actual);
         if actual_hex == expected_sha256 {
@@ -99,7 +101,9 @@ async fn download_file(
     }
 
     let client = reqwest::Client::new();
-    let response = client.get(source).send().await?;
+    
+    let mut response = client.get(source).send().await?.error_for_status()?;
+    let mut hasher = Sha256::new();
 
     // join treats its argument as a path component, not a suffix
     // to add `.inprogress` as a suffix, we need to push onto the underlying OsString
@@ -110,11 +114,14 @@ async fn download_file(
     println!("temporary file will be located under: '{:?}'", temp_filename);
     let mut output_file = tokio::fs::File::create(&temp_filename).await?;
 
+    while let Some(chunk) = response.chunk().await? {
+        hasher.update(&chunk);
+        output_file.write_all(&chunk).await?;
+    }
     // ? is a shorthand for "return an  error, if doing this throws an error"
     // our function can either return success via Ok(<RETURN_VALUE>) or an error via Err(<ERROR>)
     // ? is just shorthand syntax for the Err() invocation
-    let content = response.bytes().await?;
-    output_file.write_all(&content).await?;
+    output_file.flush().await?;
 
     // close the file before renaming. POSIX would be fine either way,
     // but Windows refuses to rename an open file.
