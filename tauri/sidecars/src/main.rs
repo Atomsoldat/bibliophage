@@ -52,14 +52,6 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-async fn write_file() -> Result<(), anyhow::Error> {
-    let contents = "First line.\nSecond line.\nThird line.\n";
-    fs::write("my_file.txt", contents.as_bytes()).await?;
-    
-    Ok(())
-}
-
-
 async fn download_file(
     source: &str,
     destination: &Path,
