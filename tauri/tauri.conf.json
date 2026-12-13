@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "identifier": "de.lichturm.tauri-testrun",
   "build": {
-    "beforeDevCommand": "yarn --cwd web-ui dev",
     "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "yarn --cwd web-ui dev",
     "beforeBuildCommand": "yarn --cwd web-ui build",
     "frontendDist": "web-ui/dist"
   },
@@ -30,6 +30,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "externalBin": [
+      "sidecars/bin/llama-server"
     ]
   }
 }
