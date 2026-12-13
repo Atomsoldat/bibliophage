@@ -1,13 +1,23 @@
 use anyhow::Result;
 use sha2::{Digest, Sha256};
 use std::path::Path;
-use tokio::fs;
 use tokio::fs::DirBuilder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::runtime::Runtime;
 
+// https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF
+// https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/tree/main
+// https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/blob/main/Ministral-3-14B-Instruct-2512-Q8_0.gguf
+// https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/main/Ministral-3-14B-Instruct-2512-Q8_0.gguf
+
+// for debugging
+//const URL: &str = "https://www.rust-lang.org/logos/rust-logo-512x512.png";
+const URL: &str = "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/main/Ministral-3-14B-Instruct-2512-Q8_0.gguf";
+
+
 // for debugging with just the rust logo
 //const EXPECTED_SHA256: &str = "38c08733444d8673b66e1e9e67420b462dd0e5567bea18d84da7b11d1c8cf118";
+// the actual sha256sum of our model weights
 const EXPECTED_SHA256: &str = "8122acc8df446039d41dd9650dabb024d3c6b8dae6eff336d28ac2bddd3bbc13";
 
 fn main() -> Result<()> {
@@ -19,14 +29,6 @@ fn main() -> Result<()> {
     // cache/ is gitignored; GGUF weights do not belong in the repo.
     let download_dirname = concat!(env!("CARGO_MANIFEST_DIR"), "/cache");
     let download_dir = Path::new(download_dirname);
-    // for debugging
-    //let url = "https://www.rust-lang.org/logos/rust-logo-512x512.png";
-    // https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF
-    // https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/tree/main
-    // https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/blob/main/Ministral-3-14B-Instruct-2512-Q8_0.gguf
-    // https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/main/Ministral-3-14B-Instruct-2512-Q8_0.gguf
-    let url = "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/main/Ministral-3-14B-Instruct-2512-Q8_0.gguf";
-
 
     runtime.block_on(async {
 
@@ -45,7 +47,7 @@ fn main() -> Result<()> {
 
     runtime.block_on(async {
 
-        download_file(url, download_dir, EXPECTED_SHA256).await?;
+        download_file(&URL, download_dir, EXPECTED_SHA256).await?;
         Ok::<(), anyhow::Error>(())
     })?;
 
@@ -114,6 +116,17 @@ async fn download_file(
     // our function can either return success via Ok(<RETURN_VALUE>) or an error via Err(<ERROR>)
     // ? is just shorthand syntax for the Err() invocation
     output_file.flush().await?;
+
+    // actually verify, that we have downloaded the file we expected
+    let actual = sha256_of_file(&temp_filename).await?;
+    let actual_hex = hex::encode(actual);
+    if actual_hex == expected_sha256 {
+        println!("downloaded file has valid sha256sum: '{:?} {}'", final_path, actual_hex);
+    }
+    else {
+        return Err(anyhow::anyhow!("downloaded file '{:?}' has mismatching sha256sum (expected {}, got {}); check whether the upstream was modified",
+            final_path, expected_sha256, actual_hex));
+    }
 
     // close the file before renaming. POSIX would be fine either way,
     // but Windows refuses to rename an open file.
