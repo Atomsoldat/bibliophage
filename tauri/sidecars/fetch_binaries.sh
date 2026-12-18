@@ -15,28 +15,47 @@ set -euo pipefail
 # TODO: make this more intelligent so we can just define sets of supported CPU/GPU architectures and  OSes
 # TODO: somehow intelligently pick the right one  for the build / installation
 # TODO: validate sha256sum
-#https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz
-#https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-arm64.tar.gz
-#https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-rocm-10.0-x64.tar.gz
+# TODO: i think the vulkan variant might be interesting, because it does not depend on silly extra libraries like
+# rocm or cuda (may cost some performance, but i think this is worth testing)
+# so then we should be able to cover all gpus and still be able to fall back to CPU in one binary
+# https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-vulkan-x64.tar.gz
+# https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz
+# https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-arm64.tar.gz
+# https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-rocm-10.0-x64.tar.gz
+# TODO not sure why they don't publish compiled binaries for their "normal" releases like 1.2.0 but
+# we are using prereleases here, so that should be moved to a proper release in the future
 release="b13171"
 tuple="ubuntu-cuda-13.5-x64"
-archive_name="llama-${release}-bin-${tuple}.tar.gz"
-url="https://github.com/ggml-org/llama.cpp/releases/download/${release}/${archive_name}"
+# gave the vulkan stuff a go, maxed out my GPU during inference and lead to sluggish UI responses
+# may be because i used a prerelease
+# TODO: give this another go in a few versions 20261218
+#tuple="ubuntu-vulkan-x64"
 cache_dir="./cache"
-binary_dir="./bin"
+binary_dir="./bin/llama-${release}"
 # tauri expects external binaries to have a suffix according to what
 # `rustc --print host-tuple` says
 tauri_tuple="x86_64-unknown-linux-gnu"
 
 mkdir -p "${cache_dir}"
+mkdir -p "${binary_dir}"
 
 set -x
-# --location follows redirects
-# --fail returns an error if we receive any HTTP 4xx response
-curl --fail --location --output "${cache_dir}/${archive_name}" "${url}"
 
+# cuda stuff comes with extra library dependencies, because its extra special
+# those are distributed separately because <REASONS>
+# too lazy to come up with a proper variable name
+# TODO: rename prefix
+#for prefix in "" cudart-; do
+for prefix in "" ; do
+    archive_name="${prefix}llama-${release}-bin-${tuple}.tar.gz"
+    url="https://github.com/ggml-org/llama.cpp/releases/download/${release}/${archive_name}"
 
-tar -xzf "${cache_dir}/${archive_name}" -C "${binary_dir}"
+    # --location follows redirects
+    # --fail returns an error if we receive any HTTP 4xx response
+    curl --fail --location --output "${cache_dir}/${archive_name}" "${url}"
 
+    # --strip-components X removes the first X elements (parent directories) of a file name
+    tar -xzf "${cache_dir}/${archive_name}" -C "${binary_dir}" --strip-components 1
+done
 
 ln -s "llama-${release}/llama-server" "bin/llama-server-${tauri_tuple}"
