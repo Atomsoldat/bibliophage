@@ -1,3 +1,6 @@
+dev:
+	cargo tauri dev
+
 format:
 	cargo fmt
 	cargo clippy --fix

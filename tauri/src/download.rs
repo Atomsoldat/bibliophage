@@ -3,7 +3,6 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 use tokio::fs::DirBuilder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::runtime::Runtime;
 
 // https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF
 // https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/tree/main
@@ -19,38 +18,42 @@ const URL: &str = "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-251
 // the actual sha256sum of our model weights
 const EXPECTED_SHA256: &str = "8122acc8df446039d41dd9650dabb024d3c6b8dae6eff336d28ac2bddd3bbc13";
 
-fn main() -> Result<()> {
-    let runtime = Runtime::new()?;
-    // CARGO_MANIFEST_DIR is set by cargo at compile time and points at the
-    // directory containing this binary's Cargo.toml — that's tauri/sidecars/.
-    // concat! resolves both at compile time, so there is no runtime cost.
-    // cache/ is gitignored; GGUF weights do not belong in the repo.
-    let download_dirname = concat!(env!("CARGO_MANIFEST_DIR"), "/cache");
-    let download_dir = Path::new(download_dirname);
+// Tauri command exposed to the frontend: invokes the same download + verify
+// pipeline as the old standalone binary used to. The Settings view wires a
+// button to this command.
+#[tauri::command]
+pub async fn download_model() -> Result<String, String> {
+    // CARGO_MANIFEST_DIR resolves to `tauri/` at compile time (concat! is
+    // compile-time). fetch_binaries.sh still drops its downloads into
+    // tauri/sidecars/cache/, so the Rust side downloads to the same
+    // directory to keep one cache; this will be reworked later.
+    let download_dir = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/sidecars/cache"));
 
-    runtime.block_on(async {
-        // keep cache/ around; download_file writes into it but doesn't create it
-        DirBuilder::new()
-            .recursive(true)
-            .create(download_dir)
-            .await?;
+    // keep cache/ around; download_file writes into it but doesn't create it
+    DirBuilder::new()
+        .recursive(true)
+        .create(download_dir)
+        .await
+        .map_err(|e| format!("creating cache dir failed: {e}"))?;
 
-        // function::<TYPE> is turbofish syntax
-        // we tell the compiler which type we want to treat the function return value as
-        // in this case, since this is the last statement of our block
-        // we either return (), meaning success, or an error
-        Ok::<(), anyhow::Error>(())
-    })?;
+    download_file(URL, download_dir, EXPECTED_SHA256)
+        .await
+        .map_err(|e| format!("{e}"))?;
 
-    runtime.block_on(async {
-        download_file(URL, download_dir, EXPECTED_SHA256).await?;
-        Ok::<(), anyhow::Error>(())
-    })?;
-
-    Ok(())
+    // best-effort filename for the success message
+    let filename = URL
+        .rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or("unknown_filename");
+    Ok(format!(
+        "model downloaded to {}/{}",
+        download_dir.display(),
+        filename
+    ))
 }
 
-async fn download_file(
+pub async fn download_file(
     source: &str,
     destination: &Path,
     expected_sha256: &str,
