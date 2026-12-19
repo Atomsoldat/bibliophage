@@ -31,7 +31,7 @@ tuple="ubuntu-cuda-13.5-x64"
 # TODO: give this another go in a few versions 20261218
 #tuple="ubuntu-vulkan-x64"
 cache_dir="./cache"
-binary_dir="./bin/llama-${release}"
+binary_dir="./bin/llama.cpp"
 # tauri expects external binaries to have a suffix according to what
 # `rustc --print host-tuple` says
 tauri_tuple="x86_64-unknown-linux-gnu"
@@ -57,5 +57,3 @@ for prefix in "" ; do
     # --strip-components X removes the first X elements (parent directories) of a file name
     tar -xzf "${cache_dir}/${archive_name}" -C "${binary_dir}" --strip-components 1
 done
-
-ln -s "llama-${release}/llama-server" "bin/llama-server-${tauri_tuple}"
