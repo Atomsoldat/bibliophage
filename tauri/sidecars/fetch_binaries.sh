@@ -57,11 +57,11 @@ for prefix in "" cudart-; do
     tar -xzf "${cache_dir}/${archive_name}" -C "${binary_dir}" --strip-components 1
 done
 
-binary_dir="./bin/"
+binary_dir="./bin"
 release="v0.18.1"
 tuple="linux-x86_64-gnu"
 url="https://github.com/hindsightai/pg0/releases/download/${release}/pg0-${tuple}"
 # TODO: enable this to support multiple architectures
 curl --fail --location --output "${cache_dir}/pg0-${tuple}" "${url}"
-cp "${cache_dir}/pg0-${tuple}" "${binary_dir}/pg0"
-chmod +x  "${binary_dir}/pg0"
+cp "${cache_dir}/pg0-${tuple}" "${binary_dir}/pg0-${tauri_tuple}"
+chmod +x  "${binary_dir}/pg0-${tauri_tuple}"

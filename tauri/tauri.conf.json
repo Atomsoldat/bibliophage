@@ -31,6 +31,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "externalBin": [
+      "./sidecars/bin/pg0"
+    ],
     "resources": {
       "sidecars/bin/llama.cpp": "llama.cpp"
     }
