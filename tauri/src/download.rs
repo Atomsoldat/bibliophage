@@ -18,9 +18,7 @@ const URL: &str = "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-251
 // the actual sha256sum of our model weights
 const EXPECTED_SHA256: &str = "8122acc8df446039d41dd9650dabb024d3c6b8dae6eff336d28ac2bddd3bbc13";
 
-// Tauri command exposed to the frontend: invokes the same download + verify
-// pipeline as the old standalone binary used to. The Settings view wires a
-// button to this command.
+// We use this tauri command via the frontend
 #[tauri::command]
 pub async fn download_model() -> Result<String, String> {
     // CARGO_MANIFEST_DIR resolves to `tauri/` at compile time (concat! is

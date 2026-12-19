@@ -1,7 +1,8 @@
+use tauri::Manager;
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_shell::process::CommandEvent;
-use tauri::Manager;
 
+mod download;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
@@ -21,12 +22,16 @@ pub fn run() {
         // so later, this function will be invoked  by tauri and the app handle will be passed
         // and at that point, we can use the app handle to start child processes (:
         .setup(|app| {
+            let llama = app.path().resolve(
+                "llama.cpp/llama-server",
+                tauri::path::BaseDirectory::Resource,
+            )?;
+            let (mut receiver, mut child) = app
+                .shell()
+                .command(llama)
+                .spawn()
+                .expect("Failed to start llama.cpp server");
 
-            let llama = app.path()
-                .resolve("llama.cpp/llama-server", tauri::path::BaseDirectory::Resource)?;
-            let (mut receiver, mut child) = app.shell().command(llama).spawn().expect("Failed to start llama.cpp server");
-
-            
             // BEGIN PREVIOUS SIDECAR ATTEMPT FOR HISTORICAL PURPOSES
             // TODO: robustify the sidecar handling; i.e.:
             // i start and sidecar is still there? -> nuke/reuse, do not recreate
@@ -38,7 +43,6 @@ pub fn run() {
             //  .spawn()
             //  .expect("Failed to spawn llama-server sidecar");
             // END PREVIOUS SIDECAR ATTEMPT FOR HISTORICAL PURPOSES
-
 
             // this ayncronously waits for events coming out of our receiver we  got above
             // so whenever the child process prints stuff to stdout or stderr, we print that to our own stdout/err
@@ -57,13 +61,11 @@ pub fn run() {
                 }
             });
 
-
-
             Ok(())
         })
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .invoke_handler(tauri::generate_handler![greet, download::download_model])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
