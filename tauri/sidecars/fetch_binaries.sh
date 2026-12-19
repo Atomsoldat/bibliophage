@@ -45,8 +45,7 @@ set -x
 # those are distributed separately because <REASONS>
 # too lazy to come up with a proper variable name
 # TODO: rename prefix
-#for prefix in "" cudart-; do
-for prefix in "" ; do
+for prefix in "" cudart-; do
     archive_name="${prefix}llama-${release}-bin-${tuple}.tar.gz"
     url="https://github.com/ggml-org/llama.cpp/releases/download/${release}/${archive_name}"
 
@@ -57,3 +56,12 @@ for prefix in "" ; do
     # --strip-components X removes the first X elements (parent directories) of a file name
     tar -xzf "${cache_dir}/${archive_name}" -C "${binary_dir}" --strip-components 1
 done
+
+binary_dir="./bin/"
+release="v0.18.1"
+tuple="linux-x86_64-gnu"
+url="https://github.com/hindsightai/pg0/releases/download/${release}/pg0-${tuple}"
+# TODO: enable this to support multiple architectures
+curl --fail --location --output "${cache_dir}/pg0-${tuple}" "${url}"
+cp "${cache_dir}/pg0-${tuple}" "${binary_dir}/pg0"
+chmod +x  "${binary_dir}/pg0"
