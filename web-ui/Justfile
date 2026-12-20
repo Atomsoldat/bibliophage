@@ -1,0 +1,15 @@
+# run  all tests for the web-ui (vitest); extra args get  passed on, e.g. `just test --watch`
+test *args:
+    yarn test {{args}}
+
+# start the vite dev server
+dev:
+    yarn dev
+
+# lint
+lint:
+    yarn lint
+
+# type-check + production build
+build:
+    yarn build

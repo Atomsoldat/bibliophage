@@ -14,7 +14,7 @@ const router = createRouter({
     },
     {
       path: '/library',
-      component: () => import('../views/Library.vue'),
+      component: () => import('../components/EditorWorkspace.vue'),
     },
     {
       path: '/tags',

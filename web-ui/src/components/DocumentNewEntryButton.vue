@@ -2,13 +2,13 @@
 import { Icon } from '@iconify/vue'
 
 import { useLogger } from '../composables/useLogger.ts'
-import { useEditorWindowStore } from '../stores/editorWindows'
+import { useEditorTabStore } from '../stores/editorTabs'
 
-const { openWindow } = useEditorWindowStore()
+const { openOrFocusTab } = useEditorTabStore()
 const logger = useLogger()
 
 function handleNewEntry() {
-  openWindow({
+  openOrFocusTab({
     title: 'New Journal Entry',
     content: '',
     documentId: '',
@@ -22,10 +22,11 @@ function handleNewEntry() {
   <!-- Create New Document Button -->
   <button
     type="button"
-    class="btn btn-primary btn-lg gap-2"
+    class="btn btn-primary btn-sm btn-square"
+    title="New document"
+    aria-label="New document"
     @click="handleNewEntry"
   >
-    <Icon icon="heroicons:plus" />
-    New Entry
+    <Icon icon="heroicons:plus" class="text-lg" />
   </button>
 </template>
