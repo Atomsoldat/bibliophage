@@ -10,3 +10,5 @@ that would get rid of all our containers for the dev environment; wicked!
 
 tauri  application needs to handle  model path for llama.cpp 
 works differently for dev / enduser ; respect that
+
+It would be neat, if the frontend code was also prefixed in the tauri application output, the same way postgres and llama.cpp are
