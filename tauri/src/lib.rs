@@ -4,12 +4,6 @@ use tauri_plugin_shell::process::CommandEvent;
 
 mod download;
 
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // first, we invoke the default constructor
@@ -65,7 +59,8 @@ pub fn run() {
         })
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet, download::download_model])
+        // here is where we register the tauri commands that other applications can invoke
+        .invoke_handler(tauri::generate_handler![download::download_model])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -19,6 +19,7 @@ const URL: &str = "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-251
 const EXPECTED_SHA256: &str = "8122acc8df446039d41dd9650dabb024d3c6b8dae6eff336d28ac2bddd3bbc13";
 
 // We use this tauri command via the frontend
+// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 pub async fn download_model() -> Result<String, String> {
     // CARGO_MANIFEST_DIR resolves to `tauri/` at compile time (concat! is
