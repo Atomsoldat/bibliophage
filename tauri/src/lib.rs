@@ -93,6 +93,9 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
         // here is where we register the tauri commands that other applications can invoke
+        // TODO: this is neat as a demo, but goes against our grpc architecture, and this will not work, if the UI and
+        // backend are ever split apart, so this needs to be reworked, unless there is a really compelling reason
+        // to use the tauri way
         .invoke_handler(tauri::generate_handler![download::download_model])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
