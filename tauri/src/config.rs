@@ -27,6 +27,11 @@ pub struct DatabaseConfig {
     pub user: String,
     pub password: String,
     pub name: String,
+    // if true, we assume the database (including extensions and credentials)
+    // is managed externally, and we will not perform any setup
+    // defaults to false to keep the bundled-pg0 simple
+    #[serde(default)]
+    pub external: bool,
 }
 
 #[derive(Debug, Deserialize, Clone)]

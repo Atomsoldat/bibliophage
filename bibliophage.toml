@@ -19,6 +19,9 @@ user = "bibliophage"
 # this gets passed to pg0 via the PG0_PASSWORD env var by tauri (not as an argument for security reasons)
 password = "bibliophage"
 name = "bibliophage"
+# when true, we expect a fully configured external database to be handed to us
+# when false, we start a pg0 instance and enable pgvector locally
+external = false
 
 [inference]
 # llama-server (OpenAI-compatible). Its own default port is 9931
