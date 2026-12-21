@@ -1,0 +1,38 @@
+# Bibliophage project configuration.
+# all the bibs and bobs use this so that we can configure stuff  centrally
+# Each component is started with
+# `--config <path-to-this-file>`; in development they all point here.
+#
+# Path values (models_dir / cache_dir) are used verbatim by the component that
+# reads them. Each component gets a path that is correct from its own working directory;
+# tl;dr: just make sure they end up tossing their files in the same spot for tidiness
+#
+# Environment variables can still override these values
+
+[database]
+# pg0 is started with these pinned explicitly (it otherwise auto-allocates a
+# port and defaults to user/db "postgres"). The password reaches pg0 via the
+# PG0_PASSWORD env var, never a command-line flag.
+host = "localhost"
+port = 5432
+user = "bibliophage"
+# this gets passed to pg0 via the PG0_PASSWORD env var by tauri (not as an argument for security reasons)
+password = "bibliophage"
+name = "bibliophage"
+
+[inference]
+# llama-server (OpenAI-compatible). Its own default port is 9931
+# Router mode ( because we pass models_dir) models get loaded as required, lazily
+# the served models can be discovered at runtime via GET /v1/models
+host = "127.0.0.1"
+port = 9931
+# read by the Tauri shell, which runs from tauri/ in dev.
+models_dir = "sidecars/cache"
+
+[embedding]
+# TODO: the download seems to land in a nested subdir
+# would be neat to have all the weights sitting on a big pile for OCD reasons
+# see python-server/src/embeddings/model.py
+# Read by the Python server, which runs from python-server/ in dev
+cache_dir = "../tauri/sidecars/cache"
+model_name = "BAAI/bge-large-en-v1.5"

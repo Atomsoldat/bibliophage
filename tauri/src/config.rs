@@ -1,0 +1,170 @@
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use clap::Parser;
+use serde::Deserialize;
+
+/// CLI arguments. We only define `--config`; clap validates strictly and
+/// errors on any unknown argument. If a runtime environment (e.g. a macOS
+/// bundle launch or a Tauri plugin) ever passes extra argv that clap rejects,
+/// handle those explicitly here then; no blanket-ignore errors.
+#[derive(Parser, Debug)]
+struct Cli {
+    /// Path to bibliophage.toml.
+    #[arg(long)]
+    config: Option<PathBuf>,
+}
+
+// the derive keyword makes the rust compiler generate boilerplate for these structs
+// if we did not have them, they would not be printable, deserialisable, clonable, and so on
+#[derive(Debug, Deserialize, Clone)]
+pub struct DatabaseConfig {
+    // pg0 binds locally; host is informational on the Rust side (the Python
+    // server uses it to build its connection URL), hence unread here.
+    #[allow(dead_code)]
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub password: String,
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct InferenceConfig {
+    pub host: String,
+    pub port: u16,
+    pub models_dir: String,
+}
+
+// Deserialised for completeness / schema validation, but the embedding
+// backend is entirely the Python server's concern; the Rust shell never
+// reads these.
+#[allow(dead_code)]
+#[derive(Debug, Deserialize, Clone)]
+pub struct EmbeddingConfig {
+    pub cache_dir: String,
+    pub model_name: String,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct BibliophageConfig {
+    pub database: DatabaseConfig,
+    pub inference: InferenceConfig,
+    #[allow(dead_code)]
+    pub embedding: EmbeddingConfig,
+}
+
+/// Try to discover the config file in several default locations, in order:
+/// 1. per-user config dir — `~/.config/bibliophage/bibliophage.toml` on Linux,
+///    `%APPDATA%\bibliophage\...` on Windows, `~/Library/Application
+///    Support/bibliophage/...` on macOS (resolved via the `directories` crate,
+///    so each OS gets its own correct location).
+/// 2. system-wide: the literal `/etc/bibliophage/bibliophage.toml` on Linux
+///    (traditional Unix location), plus the totally-agreed-upon standard-standard-standard
+///    locations like (Windows `C:\ProgramData\...`, macOS `/Library/Application Support/...`,
+///    and on Linux `/etc/xdg/bibliophage/...`).
+///    we hardcode this, because  the rust side does not have these directories
+///    but python has gets this info from the platformdirs package
+/// 3. walking up from `start` looking for `bibliophage.toml`,
+///    this exists for development purposes
+///
+/// The Python server performs the SAME lookup independently via the
+/// `platformdirs` package, so both components (hopefully :-) ) agree on the same file
+fn discover(start: &Path) -> Option<PathBuf> {
+    const FILE_NAME: &str = "bibliophage.toml";
+
+    // per-user config directory.
+    if let Some(dirs) = directories::ProjectDirs::from("de", "lichturm", "bibliophage") {
+        let candidate = dirs.config_dir().join(FILE_NAME);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+
+    // system-wide, traditional Unix literal (Linux only
+    #[cfg(target_os = "linux")]
+    {
+        let etc = PathBuf::from("/etc/bibliophage").join(FILE_NAME);
+        if etc.is_file() {
+            return Some(etc);
+        }
+    }
+
+    // we reproduce the system-wide paths, that the platformdirs python package
+    // returns, so tauri and the python-server agree on these; the directories crate
+    // seems to not have this concept
+
+    #[cfg(target_os = "windows")]
+    if let Some(pd) = std::env::var_os("ProgramData") {
+        let candidate = PathBuf::from(pd).join("bibliophage").join(FILE_NAME);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let candidate =
+            PathBuf::from("/Library/Application Support/bibliophage").join(FILE_NAME);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let candidate = PathBuf::from("/etc/xdg/bibliophage").join(FILE_NAME);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+
+    // dev convenience: walk up from the current directory to the repo root.
+    let mut dir = Some(start);
+    while let Some(d) = dir {
+        let candidate = d.join(FILE_NAME);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        dir = d.parent();
+    }
+    None
+}
+
+/// Resolve the config file path: CLI `--config`, then env, then discovery.
+fn resolve_config_path() -> Option<PathBuf> {
+    let cli = Cli::parse();
+    if let Some(p) = cli.config {
+        return Some(p);
+    }
+    if let Ok(env_val) = std::env::var("BIBLIOPHAGE_CONFIG") {
+        if !env_val.is_empty() {
+            return Some(PathBuf::from(env_val));
+        }
+    }
+    let cwd = std::env::current_dir().ok()?;
+    discover(&cwd)
+}
+
+// Load the configuration.
+pub fn load() -> Result<BibliophageConfig> {
+    let path = resolve_config_path()
+        .context("could not locate bibliophage.toml (pass --config or set BIBLIOPHAGE_CONFIG)")?;
+    let path = path
+        .canonicalize()
+        .with_context(|| format!("config file not found: {}", path.display()))?;
+
+    // Log which config file we discovered and are about to use,
+    //so the two components' choices can be compared
+    println!("[config] Using config file: {}", path.display());
+
+    let settings = config::Config::builder()
+        .add_source(config::File::from(path.as_path()))
+        .add_source(config::Environment::with_prefix("BIBLIOPHAGE").separator("__"))
+        .build()
+        .context("failed to read bibliophage.toml")?;
+
+    let cfg: BibliophageConfig = settings
+        .try_deserialize()
+        .context("bibliophage.toml is missing required fields or has the wrong shape")?;
+
+    Ok(cfg)
+}
