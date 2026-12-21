@@ -1,18 +1,41 @@
+use std::time::Duration;
+
 use tauri::Manager;
+use tauri::RunEvent;
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_shell::process::CommandEvent;
+// TODO: NoTls sounds like "NoGood"
+use tokio_postgres::NoTls;
 
 mod config;
 mod download;
 
+async fn can_connect(conn_str: &str) -> bool {
+    let Ok((client, connection)) = tokio_postgres::connect(conn_str, NoTls).await else {
+        return false;
+    };
+    tauri::async_runtime::spawn(connection);
+    client.simple_query("SELECT 1").await.is_ok()
+}
+
+//Returns true once Postgres answers.
+async fn wait_until_ready(conn_str: &str, attempts: u32, interval: Duration) -> bool {
+    for _ in 0..attempts {
+        if can_connect(conn_str).await {
+            return true;
+        }
+        tokio::time::sleep(interval).await;
+    }
+    false
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Load the unified backend configuration (bibliophage.toml). This is the
-    // single source of truth shared with the Python server: the ports and
-    // credentials we start pg0 / llama-server with here must match the ones
-    // the Python server connects with, so we pin them all explicitly from
-    // this config rather than inheriting either binary's defaults.
     let cfg = config::load().expect("failed to load bibliophage.toml");
+
+    // pg0 instance name the exit handler passes to `pg0 stop`. Cloned out of
+    // cfg here because the RunEvent closure can't borrow cfg.
+    let pg0_instance = cfg.database.name.clone();
 
     // first, we invoke the default constructor
     // all the chained calls are methods on the Builder struct that modify it
@@ -97,25 +120,48 @@ pub fn run() {
             let pg_password = cfg.database.password.clone();
             let pg_external = cfg.database.external;
 
-            if pg_external {
-                println!(
-                    "[postgres] database.external=true, skipping pg0 sidecar spawn \
-                     and skipping extension installation; assuming {}:{} is already \
-                     provisioned with the required extensions",
-                    cfg.database.host, cfg.database.port
-                );
-            } else {
-                // Start pg0 first (long-running server), then
-                // install any required extensions as a blocking step, so the rest of
-                // tauri does not come up until the database has the required extensions
-                // (pgvector itself is bundled and auto-installed on `start` so we don't
-                // need the installation code further down for it specifically,
-                // but who knows what else we might need later
-                let pg0_sidecar_command = app
+            let conn_str = format!(
+                "host={} port={} user={} password={} dbname={} connect_timeout=2",
+                cfg.database.host, pg_port, pg_user, pg_password, pg_name
+            );
+
+            // `block_on` because setup() is synchronous but our checks are
+            // async, and we *want* startup to wait until the database is
+            // confirmed usable before the rest of tauri comes up.
+            tauri::async_runtime::block_on(async {
+                if pg_external {
+                    // Externally managed: don't touch it, just note the choice.
+                    println!(
+                        "[postgres] database.external=true; assuming {}:{} is already \
+                         provisioned (server, credentials, extensions). Skipping pg0.",
+                        cfg.database.host, cfg.database.port
+                    );
+                    return;
+                }
+
+                if can_connect(&conn_str).await {
+                    println!(
+                        "[postgres] Postgres is already answering at {}:{}; \
+                         skipping start of pg0 and extension setup",
+                        cfg.database.host, cfg.database.port
+                    );
+                    return;
+                }
+
+                // Nothing there — start our bundled pg0. pgvector ships with it
+                // but isn't active until CREATE EXTENSION, which we run below
+                // once the server is accepting connections.
+                //
+                // We don't keep the returned child handle: `pg0 start` forks a
+                // postmaster that daemonizes (reparents to init) and the CLI
+                // exits within ~1s, so the handle is a corpse almost
+                // immediately and killing it does nothing. The postmaster is
+                // stopped on exit via `pg0 stop`
+                let (mut receiver_postgres, _child) = app
                     .shell()
                     .sidecar("pg0")
                     .expect("failed to resolve pg0 sidecar")
-                    // we pass this as an env var so it does not leak in e.g. ps output
+                    // password via env so it does not leak in e.g. ps output
                     .env("PG0_PASSWORD", pg_password)
                     .arg("start")
                     .arg("--port")
@@ -125,16 +171,11 @@ pub fn run() {
                     .arg("--database")
                     .arg(&pg_name)
                     .arg("--name")
-                    .arg(&pg_name);
-
-                // receiver is a thing for command events coming out of the sidecar (stdout/err , termination)
-                // child is a process handle for the child process; we can use that to e.g. terminate the process
-                let (mut receiver_postgres, mut _child_postgres) = pg0_sidecar_command
+                    .arg(&pg_name)
                     .spawn()
                     .expect("Failed to spawn pg0 sidecar");
 
-                // this ayncronously waits for events coming out of our receiver we  got above
-                // so whenever the child process prints stuff to stdout or stderr, we print that to our own stdout/err
+                // Forward pg0's stdout/stderr to ours.
                 tauri::async_runtime::spawn(async move {
                     while let Some(event) = receiver_postgres.recv().await {
                         match event {
@@ -144,79 +185,26 @@ pub fn run() {
                             CommandEvent::Stderr(bytes) => {
                                 eprint!("[postgres] {}", String::from_utf8_lossy(&bytes));
                             }
-                            // catch-all "do nothing"
                             _ => {}
                         }
                     }
                 });
 
-                // BEGIN BLOCKING PG0 EXTENSION INSTALL
-                // pgvector is bundled with pg0, but not active by default
-                // block until pg0 is accepting connections, then install extensions
-                // as a blocking step before setup() returns. Running it inside
-                // block_on makes the whole thing synchronous with regard to tauri startup.
-                {
-                    let handle = app.handle().clone();
-                    tauri::async_runtime::block_on(async move {
-                        // readiness poll: up to ~30s (60 * 500ms)
-                        let mut ready = false;
-                        for _ in 0..60 {
-                            if let Ok(output) = handle
-                                .shell()
-                                .sidecar("pg0")
-                                .expect("failed to resolve pg0 sidecar")
-                                .arg("info")
-                                .arg("--name")
-                                .arg(&pg_name)
-                                .arg("--output")
-                                .arg("json")
-                                .output()
-                                .await
-                            {
-                                let stdout = String::from_utf8_lossy(&output.stdout);
-                                if let Ok(val) =
-                                    serde_json::from_str::<serde_json::Value>(&stdout)
-                                {
-                                    if val.get("running").and_then(|v| v.as_bool())
-                                        == Some(true)
-                                    {
-                                        ready = true;
-                                        break;
-                                    }
-                                }
-                            }
-                            tokio::time::sleep(std::time::Duration::from_millis(500))
-                                .await;
-                        }
-                        if !ready {
-                            panic!("pg0 did not become ready within the timeout");
-                        }
-
-                        // blocking extension install. pgvector is already installed in pg0
-                        // but must be activated
-                        let status = handle
-                            .shell()
-                            .sidecar("pg0")
-                            .expect("failed to resolve pg0 sidecar")
-                            .arg("psql")
-                            .arg("--name")
-                            .arg(&pg_name)
-                            .arg("-c")
-                            .arg("CREATE EXTENSION IF NOT EXISTS vector;")
-                            .status()
-                            .await
-                            .expect("Failed to execute vector extension creation SQL");
-                        if !status.success() {
-                            panic!(
-                                "pg0 install-extension failed (exit {:?}); aborting startup",
-                                status.code()
-                            );
-                        }
-                        println!("[postgres] pgvector extension creation command executed successfully");
-                    });
+                if !wait_until_ready(&conn_str, 60, Duration::from_millis(1000)).await {
+                    panic!("pg0 did not become ready within the timeout");
                 }
-                // END BLOCKING PG0 EXTENSION INSTALL
-            }
+
+                // Activate pgvector
+                let (client, connection) = tokio_postgres::connect(&conn_str, NoTls)
+                    .await
+                    .expect("failed to connect to pg0 for extension setup");
+                tauri::async_runtime::spawn(connection);
+                client
+                    .batch_execute("CREATE EXTENSION IF NOT EXISTS vector;")
+                    .await
+                    .expect("failed to create pgvector extension");
+                println!("[postgres] pgvector extension ready");
+            });
             // END pg0 SIDECAR
 
             Ok(())
@@ -228,6 +216,43 @@ pub fn run() {
         // backend are ever split apart, so this needs to be reworked, unless there is a really compelling reason
         // to use the tauri way
         .invoke_handler(tauri::generate_handler![download::download_model])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        // RunEvent closure (instead of Builder::run) so we can stop pg0 on
+        // exit. pg0 start daemonizes the postmaster (it reparents to init),
+        // so nothing in our process tree tears it down — only `pg0 stop`,
+        // which finds the postmaster via its pidfile, does. We don't care
+        // whether we started it this run: if it's up, we stop it. Dev tool.
+        //
+        // this does not catch `CTRL + C`-ing the dev process, because that sends
+        // a SIGINT, so our cleanup doesn't run
+        .run(move |app, event| {
+            if let RunEvent::ExitRequested { .. } = event {
+                println!("[postgres] stopping pg0 instance {}", pg0_instance);
+                let res = tauri::async_runtime::block_on(
+                    app.shell()
+                        .sidecar("pg0")
+                        .expect("failed to resolve pg0 sidecar")
+                        .arg("stop")
+                        .arg("--name")
+                        .arg(&pg0_instance)
+                        .arg("--timeout")
+                        .arg("5")
+                        .status(),
+                );
+                match res {
+                    Ok(s) if s.success() => {
+                        println!("[postgres] pg0 instance {} stopped", pg0_instance);
+                    }
+                    Ok(s) => {
+                        eprintln!(
+                            "[postgres] pg0 stop exited with {:?} for instance {}",
+                            s.code(),
+                            pg0_instance
+                        );
+                    }
+                    Err(e) => eprintln!("[postgres] pg0 stop failed to run: {}", e),
+                }
+            }
+        });
 }
