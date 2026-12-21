@@ -110,6 +110,8 @@ pub fn run() {
                 .arg("--username")
                 .arg(&pg_user)
                 .arg("--database")
+                .arg(&pg_name)
+                .arg("--name")
                 .arg(&pg_name);
             
             // receiver is a thing for command events coming out of the sidecar (stdout/err , termination)
@@ -136,67 +138,73 @@ pub fn run() {
             });
 
             // BEGIN BLOCKING PG0 EXTENSION INSTALL
-            // Kept for historical purposes, because pgvector is bundled with pg0
+            // pgvector is bundled with pg0, but not active by default
             // block until pg0 is accepting connections, then install extensions
             // as a blocking step before setup() returns. We poll `pg0 info
             // --output json` for `"running": true` (bounded retries), because
             // install-extension needs a live instance. Running it inside
             // block_on makes the whole thing synchronous with regard to tauri startup.
-            //{
-            //    let handle = app.handle().clone();
-            //    tauri::async_runtime::block_on(async move {
-            //        // readiness poll: up to ~30s (60 * 500ms)
-            //        let mut ready = false;
-            //        for _ in 0..60 {
-            //            if let Ok(output) = handle
-            //                .shell()
-            //                .sidecar("pg0")
-            //                .expect("failed to resolve pg0 sidecar")
-            //                .arg("info")
-            //                .arg("--output")
-            //                .arg("json")
-            //                .output()
-            //                .await
-            //            {
-            //                let stdout = String::from_utf8_lossy(&output.stdout);
-            //                if let Ok(val) =
-            //                    serde_json::from_str::<serde_json::Value>(&stdout)
-            //                {
-            //                    if val.get("running").and_then(|v| v.as_bool())
-            //                        == Some(true)
-            //                    {
-            //                        ready = true;
-            //                        break;
-            //                    }
-            //                }
-            //            }
-            //            tokio::time::sleep(std::time::Duration::from_millis(500))
-            //                .await;
-            //        }
-            //        if !ready {
-            //            panic!("pg0 did not become ready within the timeout");
-            //        }
+            {
+                let handle = app.handle().clone();
+                tauri::async_runtime::block_on(async move {
+                    // readiness poll: up to ~30s (60 * 500ms)
+                    let mut ready = false;
+                    for _ in 0..60 {
+                        if let Ok(output) = handle
+                            .shell()
+                            .sidecar("pg0")
+                            .expect("failed to resolve pg0 sidecar")
+                            .arg("info")
+                            .arg("--name")
+                            .arg(&pg_name)
+                            .arg("--output")
+                            .arg("json")
+                            .output()
+                            .await
+                        {
+                            let stdout = String::from_utf8_lossy(&output.stdout);
+                            if let Ok(val) =
+                                serde_json::from_str::<serde_json::Value>(&stdout)
+                            {
+                                if val.get("running").and_then(|v| v.as_bool())
+                                    == Some(true)
+                                {
+                                    ready = true;
+                                    break;
+                                }
+                            }
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(500))
+                            .await;
+                    }
+                    if !ready {
+                        panic!("pg0 did not become ready within the timeout");
+                    }
 
-            //        // blocking extension install. pgvector is already auto-
-            //        // installed on start in pg0; this is for future extensions
-            //        // that must be made available. Hard-fail on error
-            //        let status = handle
-            //            .shell()
-            //            .sidecar("pg0")
-            //            .expect("failed to resolve pg0 sidecar")
-            //            .arg("install-extension")
-            //            .arg("pgvector")
-            //            .status()
-            //            .await
-            //            .expect("Failed to run pg0 install-extension");
-            //        if !status.success() {
-            //            panic!(
-            //                "pg0 install-extension failed (exit {:?}); aborting startup",
-            //                status.code()
-            //            );
-            //        }
-            //    });
-            //}
+                    // blocking extension install. pgvector is already auto-
+                    // installed on start in pg0; this is for future extensions
+                    // that must be made available. Hard-fail on error
+                    let status = handle
+                        .shell()
+                        .sidecar("pg0")
+                        .expect("failed to resolve pg0 sidecar")
+                        .arg("psql")
+                        .arg("--name")
+                        .arg(&pg_name)
+                        .arg("-c")
+                        .arg("CREATE EXTENSION IF NOT EXISTS vector;")
+                        .status()
+                        .await
+                        .expect("Failed to execute vector extension creation SQL");
+                    if !status.success() {
+                        panic!(
+                            "pg0 install-extension failed (exit {:?}); aborting startup",
+                            status.code()
+                        );
+                    }
+                    println!("[postgres] pgvector extension creation command executed successfully");
+                });
+            }
             // END BLOCKING PG0 EXTENSION INSTALL
             // END pg0 SIDECAR
 
