@@ -18,10 +18,27 @@ const URL: &str = "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-251
 // the actual sha256sum of our model weights
 const EXPECTED_SHA256: &str = "8122acc8df446039d41dd9650dabb024d3c6b8dae6eff336d28ac2bddd3bbc13";
 
+// Embedding model weights
+// https://huggingface.co/CompendiumLabs/bge-large-en-v1.5-gguf
+const EMBEDDING_URL: &str = "https://huggingface.co/CompendiumLabs/bge-large-en-v1.5-gguf/resolve/main/bge-large-en-v1.5-q8_0.gguf";
+const EMBEDDING_EXPECTED_SHA256: &str =
+    "3475a261c0c52536503b8266ea94c6c76a3b282f0ce5d0b12452288ee7eff48a";
+
 // We use this tauri command via the frontend
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 pub async fn download_model() -> Result<String, String> {
+    download_pinned(URL, EXPECTED_SHA256).await
+}
+
+// Same mechanism as download_model, for the embedding GGUF.
+#[tauri::command]
+pub async fn download_embedding_model() -> Result<String, String> {
+    download_pinned(EMBEDDING_URL, EMBEDDING_EXPECTED_SHA256).await
+}
+
+// Download one pinned model (url + expected sha256) into the shared cache dir.
+async fn download_pinned(url: &str, expected_sha256: &str) -> Result<String, String> {
     // CARGO_MANIFEST_DIR resolves to `tauri/` at compile time (concat! is
     // compile-time). fetch_binaries.sh still drops its downloads into
     // tauri/sidecars/cache/, so the Rust side downloads to the same
@@ -35,12 +52,12 @@ pub async fn download_model() -> Result<String, String> {
         .await
         .map_err(|e| format!("creating cache dir failed: {e}"))?;
 
-    download_file(URL, download_dir, EXPECTED_SHA256)
+    download_file(url, download_dir, expected_sha256)
         .await
         .map_err(|e| format!("{e}"))?;
 
     // best-effort filename for the success message
-    let filename = URL
+    let filename = url
         .rsplit('/')
         .next()
         .filter(|name| !name.is_empty())

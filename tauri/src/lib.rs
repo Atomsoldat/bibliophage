@@ -215,7 +215,10 @@ pub fn run() {
         // TODO: this is neat as a demo, but goes against our grpc architecture, and this will not work, if the UI and
         // backend are ever split apart, so this needs to be reworked, unless there is a really compelling reason
         // to use the tauri way
-        .invoke_handler(tauri::generate_handler![download::download_model])
+        .invoke_handler(tauri::generate_handler![
+            download::download_model,
+            download::download_embedding_model
+        ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         // RunEvent closure (instead of Builder::run) so we can stop pg0 on
