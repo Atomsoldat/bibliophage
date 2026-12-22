@@ -17,7 +17,7 @@ from config import get_settings
 
 logger = logging.getLogger(__name__)
 
-_embeddings_model: HuggingFaceEmbeddings | None = None
+_embedding_model: HuggingFaceEmbeddings | None = None
 
 
 def _resolve_embedding_device(override: str) -> str:
@@ -45,21 +45,32 @@ def _resolve_embedding_device(override: str) -> str:
     return "cpu"
 
 
-def get_embeddings_model() -> HuggingFaceEmbeddings:
-    """Get the embeddings model singleton."""
-    global _embeddings_model
-    if _embeddings_model is None:
+def get_embedding_model() -> HuggingFaceEmbeddings:
+    """Get the embedding model singleton."""
+    global _embedding_model
+    if _embedding_model is None:
         settings = get_settings()
-        model_name = settings.embedding.embedding_model_name
+        model_name = settings.embedding.model_name
         device = _resolve_embedding_device(settings.embedding.embedding_device)
-        logger.info(f"Loading embeddings model: {model_name} on device: {device}")
-        _embeddings_model = HuggingFaceEmbeddings(
+        # TODO: unify the on-disk model-weights layout. This shares a parent
+        # directory with the llama.cpp GGUF weights (flat .gguf files), but HF
+        # uses its own nested `models--org--name/snapshots/...` layout inside
+        # cache_folder.
+        cache_folder = settings.embedding.cache_dir
+        logger.info(
+            "Loading embedding model: %s on device: %s (cache: %s)",
+            model_name,
+            device,
+            cache_folder,
+        )
+        _embedding_model = HuggingFaceEmbeddings(
             model_name=model_name,
             model_kwargs={"device": device},
             encode_kwargs={"normalize_embeddings": True},
+            cache_folder=cache_folder,
         )
         logger.info(f"Embeddings model loaded: {model_name}")
-    return _embeddings_model
+    return _embedding_model
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
@@ -67,12 +78,12 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
 
     Returns one vector per input text, in the same order.
     """
-    model = get_embeddings_model()
+    model = get_embedding_model()
     logger.info(f"Generating embeddings for {len(texts)} texts")
     return model.embed_documents(texts)
 
 
 def embed_query(text: str) -> list[float]:
     """Generate an embedding vector for a single search query."""
-    model = get_embeddings_model()
+    model = get_embedding_model()
     return model.embed_query(text)

@@ -198,7 +198,7 @@ class ChatServiceImplementation:
     ) -> api.ChatResponseChunk:
         """Build metadata chunk with context document and retrieved chunk info."""
         metadata = api.ChunkMetadata(
-            model=self.llm.chat_model.model,
+            model=self.llm.model,
             context_documents=[
                 api.ContextDocumentInfo(
                     id=doc.id,

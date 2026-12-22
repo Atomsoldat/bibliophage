@@ -14,6 +14,7 @@ from bibliophage.v1alpha3.pdf_connect import PdfServiceASGIApplication
 from bibliophage.v1alpha3.tag_connect import TagServiceASGIApplication
 from chat.service import ChatServiceImplementation
 from documents.service import DocumentServiceImplementation
+from embeddings.model import get_embedding_model
 from embeddings.service import EmbeddingServiceImplementation
 from graph.service import GraphServiceImplementation
 from ingestion.service import LoadingServiceImplementation
@@ -31,6 +32,8 @@ def configure_logging():
 
 configure_logging()
 
+logger = logging.getLogger(__name__)
+
 
 # Initialise database on startup
 @asynccontextmanager
@@ -39,6 +42,14 @@ async def lifespan(app: FastAPI):
     db = postgres_db.get_postgres_db()
     await db.ensure_initialised()
     await db.initialise_schema()
+
+    # Prefetch the embedding model so its download happens here at a visible
+    # log line rather than inside the first user request.
+    # TODO: validate the model's output dimension against the document_chunks.embedding VECTOR(N) column at startup  so a model/schema mismatch fails loudly here instead of corrupting similarity search
+    logger.info("Pre-warming embedding model...")
+    get_embedding_model()
+    logger.info("Embedding model ready")
+
     yield
     # clean up before shutdown
     await postgres_db.close_database()

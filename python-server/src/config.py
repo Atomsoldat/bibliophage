@@ -1,63 +1,161 @@
-"""Module for configuration handling based on environment variables.
+from __future__ import annotations
 
-Environment variables:
-- VECTOR_DB_URL: PostgreSQL connection string for pgvector (required)
-- EMBEDDING_MODEL_NAME: HuggingFace model for embeddings (optional, default: BAAI/bge-large-en-v1.5)
-- LOG_LEVEL: Logging level (optional, default: INFO)
-- OLLAMA_URL: Ollama API URL (optional, default: http://localhost:11435)
-- OLLAMA_DEFAULT_MODEL: Default Ollama model (optional, default: mistral)
-- OLLAMA_TEMPERATURE: LLM temperature 0.0-1.0 (optional, default: 0.7)
-- OLLAMA_MAX_TOKENS: Maximum tokens to generate (optional, default: 2048)
-- OLLAMA_TIMEOUT: Request timeout in seconds (optional, default: 120)
-"""
+import logging
+import os
+import sys
+from pathlib import Path
 
-# TODO: This throws stacktraces, when values are not set; those should be caught...
+import platformdirs
+from pydantic import Field, PostgresDsn, ValidationError, computed_field
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    TomlConfigSettingsSource,
+)
 
-# we use pydantic to handle the mapping between env vars and the configuration
-# parameters in our application
-# https://docs.pydantic.dev/latest/concepts/pydantic_settings/
-# by default, env vars are not case sensitive
-# https://docs.pydantic.dev/latest/concepts/pydantic_settings/#case-sensitivity
+logger = logging.getLogger(__name__)
 
-from pydantic import Field, PostgresDsn
-from pydantic_settings import BaseSettings, SettingsConfigDict
+# Insecure dev defaults. Pinned explicitly so the Tauri shell can start pg0
+# with matching credentials; overridden via env/TOML in any real deployment.
+# note, that these are not env vars
+DEFAULT_DB_HOST = "localhost"
+DEFAULT_DB_PORT = 5432
+DEFAULT_DB_USER = "bibliophage"
+DEFAULT_DB_PASSWORD = "bibliophage"  # noqa: S105 - documented insecure dev default
+DEFAULT_DB_NAME = "bibliophage"
+
+_CONFIG_ENV_VAR = "BIBLIOPHAGE_CONFIG"
+
+
+def _discover_config_path() -> Path | None:
+    """Find bibliophage.toml in the standard locations, in order.
+
+    This mirrors the Rust shell's lookup (tauri/src/config.rs) so both
+    components end up with the same file independently:
+      1. per-user config dir   (~/.config/bibliophage on Linux, %APPDATA% on
+                                 Windows, ~/Library/Application Support on macOS)
+      2. /etc/bibliophage      (Linux only — traditional Unix literal)
+      3. site config dir       (platformdirs' system-wide dir: /etc/xdg on
+                                 Linux, C:\\ProgramData on Windows, /Library on
+                                 macOS)
+      4. walking up from this file (dev convenience: repo-root bibliophage.toml)
+    """
+    file_name = "bibliophage.toml"
+    dirs = platformdirs.PlatformDirs("bibliophage", "lichturm")
+
+    # 1. per-user config directory.
+    candidate = Path(dirs.user_config_dir) / file_name
+    if candidate.is_file():
+        return candidate
+
+    # 2. system-wide, traditional Unix literal (Linux only).
+    if sys.platform.startswith("linux"):
+        etc = Path("/etc/bibliophage") / file_name
+        if etc.is_file():
+            return etc
+
+    # 3. system-wide, portable (platformdirs site config dir).
+    site = Path(dirs.site_config_dir) / file_name
+    if site.is_file():
+        return site
+
+    # 4. dev convenience: walk up from this file to the repo root.
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / file_name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _resolve_config_path(explicit: Path | str | None) -> Path | None:
+    """Resolve the config file path from explicit arg, env, or discovery."""
+    if explicit is not None:
+        return Path(explicit).resolve()
+    env_val = os.getenv(_CONFIG_ENV_VAR)
+    if env_val:
+        return Path(env_val).resolve()
+    return _discover_config_path()
 
 
 class DatabaseConfig(BaseSettings):
-    """Database connection configuration."""
+    """Database connection configuration.
 
-    # PostgreSQL with pgvector for vector embeddings
-    # Reads from VECTOR_DB_URL environment variable
-    vector_db_url: PostgresDsn = Field(
-        description="PostgreSQL connection URL for pgvector (e.g., postgresql+psycopg://user:pass@localhost:5432/db)",
-    )
+    Either set the individual fields (host/port/user/password/name) or supply
+    a full ``VECTOR_DB_URL``. When ``VECTOR_DB_URL`` is not provided, it is
+    assembled from the individual fields. All fields have insecure dev
+    defaults so a fresh clone boots against the bundled pg0.
+    """
+
+    host: str = Field(default=DEFAULT_DB_HOST)
+    port: int = Field(default=DEFAULT_DB_PORT)
+    user: str = Field(default=DEFAULT_DB_USER)
+    password: str = Field(default=DEFAULT_DB_PASSWORD)
+    name: str = Field(default=DEFAULT_DB_NAME)
+
+    # Optional full override. If set, wins over the assembled URL.
+    url_override: str | None = Field(default=None, alias="VECTOR_DB_URL")
 
     model_config = SettingsConfigDict(
-        env_file=".env",  # Optional: for local development convenience
-        env_file_encoding="utf-8",
+        env_prefix="DATABASE__",
         case_sensitive=False,
-        extra="ignore",  # Ignore unknown environment variables
+        extra="ignore",
+        populate_by_name=True,
     )
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def vector_db_url(self) -> PostgresDsn:
+        """The psycopg connection URL (plain ``postgresql://``, no +psycopg)."""
+        if self.url_override:
+            return PostgresDsn(self.url_override)
+        return PostgresDsn(
+            f"postgresql://{self.user}:{self.password}"
+            f"@{self.host}:{self.port}/{self.name}",
+        )
+
+
+class InferenceConfig(BaseSettings):
+    """LLM inference backend (llama.cpp, OpenAI-compatible)."""
+
+    host: str = Field(default="127.0.0.1")
+    port: int = Field(default=9931)
+    # Model directory llama-server serves from (--models-dir).
+    models_dir: str = Field(default="tauri/sidecars/cache")
+    # Model id sent in the OpenAI "model" field. In --models-dir mode this is
+    # the id llama-server reports at GET /v1/models for the served GGUF
+    model_name: str = Field(default="Ministral-3-14B-Instruct-2512-Q8_0")
+
+    temperature: float = Field(default=0.7)
+    max_tokens: int = Field(default=2048)
+    timeout: int = Field(default=120)
+
+    model_config = SettingsConfigDict(
+        env_prefix="INFERENCE__",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def base_url(self) -> str:
+        """OpenAI-compatible base URL for llama-server."""
+        return f"http://{self.host}:{self.port}/v1"
 
 
 class EmbeddingConfig(BaseSettings):
     """Embedding model configuration."""
 
-    embedding_model_name: str = Field(
-        default="BAAI/bge-large-en-v1.5",
-        description="HuggingFace embedding model name",
-    )
+    model_name: str = Field(default="BAAI/bge-large-en-v1.5")
 
-    # Device for model inference. Omit (or set to empty string) for auto-detection
-    # via torch (cuda > mps > cpu). Explicit values: cpu, cuda, mps, xpu, cuda:N
-    embedding_device: str = Field(
-        default="",
-        description="Device for embedding inference. Empty = auto-detect.",
-    )
+    # Shared model-weights cache (same parent as the llama GGUF weights).
+    cache_dir: str = Field(default="tauri/sidecars/cache")
+
+    # Device for model inference. Empty = auto-detect (cuda > xpu > mps > cpu).
+    embedding_device: str = Field(default="")
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_prefix="EMBEDDING__",
         case_sensitive=False,
         extra="ignore",
     )
@@ -66,89 +164,115 @@ class EmbeddingConfig(BaseSettings):
 class LogConfig(BaseSettings):
     """Logging configuration."""
 
-    log_level: str = Field(
-        default="INFO",
-        description="Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)",
-    )
+    log_level: str = Field(default="INFO")
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
-        extra="ignore",
-    )
-
-
-class OllamaConfig(BaseSettings):
-    """Ollama LLM configuration."""
-
-    ollama_url: str = Field(
-        default="http://localhost:11435",
-        description="Ollama API URL",
-    )
-
-    ollama_default_model: str = Field(
-        default="mistral",
-        description="Default Ollama model",
-    )
-
-    ollama_temperature: float = Field(
-        default=0.7,
-        description="LLM temperature (0.0-1.0). Higher = more creative",
-    )
-
-    ollama_max_tokens: int = Field(
-        default=2048,
-        description="Maximum tokens to generate",
-    )
-
-    ollama_timeout: int = Field(
-        default=120,
-        description="Request timeout in seconds",
-    )
-
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
     )
 
 
 class Settings(BaseSettings):
-    """Application settings - aggregates all configuration."""
+    """Application settings aggregated from the shared TOML + environment."""
 
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
+    inference: InferenceConfig = Field(default_factory=InferenceConfig)
     embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
     log: LogConfig = Field(default_factory=LogConfig)
-    ollama: OllamaConfig = Field(default_factory=OllamaConfig)
 
+    # This delimiter is what pydantic will but between path elements
+    # so abc.def in TOML will be equivalent to ABC__DEF in this scheme
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_nested_delimiter="__",
         case_sensitive=False,
         extra="ignore",
     )
 
+    def warn_if_insecure(self) -> None:
+        if self.database.password == DEFAULT_DB_PASSWORD:
+            logger.warning(
+                "SECURITY: using the INSECURE DEFAULT database password "
+                "(%r). Override [database].password or DATABASE__PASSWORD "
+                "before any non-development deployment.",
+                DEFAULT_DB_PASSWORD,
+            )
 
-## Python is interpreted, so the stuff using other stuff has to come later
+
+def _toml_source_for(
+    settings_cls: type[BaseSettings],
+    toml_path: Path | None,
+) -> list[PydanticBaseSettingsSource]:
+    if toml_path is not None and toml_path.is_file():
+        return [TomlConfigSettingsSource(settings_cls, toml_file=toml_path)]
+    return []
+
+
+def build_settings(config_path: Path | str | None) -> Settings:
+    """Construct Settings from the shared TOML + environment overrides.
+
+    Environment variables take precedence over the TOML file
+    """
+    toml_path = _resolve_config_path(config_path)
+    if toml_path is not None:
+        logger.info("Using config file: %s", toml_path)
+    else:
+        logger.info(
+            "No bibliophage.toml found; using built-in defaults and environment",
+        )
+
+    class _Settings(Settings):
+        @classmethod
+        def settings_customise_sources(
+            cls,
+            settings_cls: type[BaseSettings],
+            init_settings: PydanticBaseSettingsSource,
+            env_settings: PydanticBaseSettingsSource,
+            dotenv_settings: PydanticBaseSettingsSource,  # noqa: ARG003
+            file_secret_settings: PydanticBaseSettingsSource,  # noqa: ARG003
+        ) -> tuple[PydanticBaseSettingsSource, ...]:
+            # Precedence: init > env > TOML. (No .env dotenv source — removed.)
+            return (
+                init_settings,
+                env_settings,
+                *_toml_source_for(settings_cls, toml_path),
+            )
+
+    return _Settings()
+
+
+def load_settings_or_exit(config_path: Path | str | None = None) -> Settings:
+    """Build settings, exiting with a one-line message on invalid config.
+    Prevents ugly pydantic stacktraces
+    """
+    try:
+        settings = build_settings(config_path)
+    except ValidationError as exc:
+        errors = exc.errors()
+        first = errors[0] if errors else {}
+        loc = ".".join(str(p) for p in first.get("loc", ())) or "config"
+        msg = first.get("msg", "invalid value")
+        print(  # noqa: T201 - intentional user-facing stderr message, not logging
+            f"error: invalid configuration ({loc}): {msg}. "
+            f"Check bibliophage.toml or the corresponding environment variable.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2) from None
+    settings.warn_if_insecure()
+    return settings
+
+
+## singleton ############################################################
 _settings: Settings | None = None
 
 
 def get_settings() -> Settings:
-    """Get application settings (singleton pattern).
+    """Get application settings (singleton).
 
-    This is the main function other modules should use to access configuration.
-    It caches the settings instance so validation only happens once.
-
-    Returns:
-        Settings: Application configuration loaded from environment variables
-
-    Raises:
-        ValidationError: If required environment variables are missing or invalid
-
+    This is what other modules use. It caches the instance so
+    loading/validation happens once. On invalid config it exits tidily rather
+    than raising a traceback.
     """
-    global _settings
+    global _settings  # noqa: PLW0603
     if _settings is None:
-        _settings = Settings()
+        _settings = load_settings_or_exit()
     return _settings

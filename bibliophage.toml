@@ -25,12 +25,13 @@ external = false
 
 [inference]
 # llama-server (OpenAI-compatible). Its own default port is 9931
-# Router mode ( because we pass models_dir) models get loaded as required, lazily
-# the served models can be discovered at runtime via GET /v1/models
 host = "127.0.0.1"
 port = 9931
 # read by the Tauri shell, which runs from tauri/ in dev.
 models_dir = "sidecars/cache"
+# model id the Python client sends in the OpenAI "model" field; must match
+# what llama-server reports at GET /v1/models for the served GGUF
+model_name = "Ministral-3-14B-Instruct-2512-Q8_0"
 
 [embedding]
 # TODO: the download seems to land in a nested subdir

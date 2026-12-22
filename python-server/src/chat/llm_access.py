@@ -1,15 +1,17 @@
 """LLM access module for Bibliophage.
 
 Provides LLM operations over context documents.
-Uses LangChain for provider abstraction (currently Ollama).
+Uses LangChain's ChatOpenAI against llama-server's OpenAI-compatible API.
+The served model id is taken from config ([inference].model_name); it must
+match what llama-server reports at GET /v1/models for the served GGUF.
 """
 
 import logging
 from dataclasses import dataclass
 from typing import Any
 
-from langchain_community.chat_models import ChatOllama
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
 
 from config import get_settings
 
@@ -17,6 +19,10 @@ logger = logging.getLogger(__name__)
 
 # Singleton instance
 _llm_client: "LLMClient | None" = None
+
+# llama-server ignores the key unless started with --api-key, but the OpenAI
+# SDK requires a non-empty value.
+_DUMMY_API_KEY = "sk-no-key-required"
 
 
 @dataclass
@@ -29,25 +35,52 @@ class DocumentContext:
 
 
 class LLMClient:
-    """Singleton LLM client with context-aware operations."""
+    """Singleton LLM client with context-aware operations.
+
+    The ChatOpenAI build is deferred until first use so that merely
+    constructing the client (which happens at module import when the services
+    are wired up) does no work
+    """
 
     def __init__(self) -> None:
-        """Initialise LLM client with settings from config."""
+        """Store settings; defer the ChatOpenAI build to first use."""
         settings = get_settings()
+        self._base_url = settings.inference.base_url
+        self._model = settings.inference.model_name
+        self._temperature = settings.inference.temperature
+        self._max_tokens = settings.inference.max_tokens
+        self._timeout = settings.inference.timeout
+        self._chat_model: ChatOpenAI | None = None
 
-        self.chat_model = ChatOllama(
-            base_url=settings.ollama.ollama_url,
-            model=settings.ollama.ollama_default_model,
-            temperature=settings.ollama.ollama_temperature,
-            num_predict=settings.ollama.ollama_max_tokens,
-            timeout=settings.ollama.ollama_timeout,
+    def ensure_ready(self) -> None:
+        """Build the chat model from config (idempotent, no network call)."""
+        if self._chat_model is not None:
+            return
+        self._chat_model = ChatOpenAI(
+            base_url=self._base_url,
+            api_key=_DUMMY_API_KEY,
+            model=self._model,
+            temperature=self._temperature,
+            max_tokens=self._max_tokens,
+            timeout=self._timeout,
         )
-
         logger.info(
             "Initialised LLM client: %s with model %s",
-            settings.ollama.ollama_url,
-            settings.ollama.ollama_default_model,
+            self._base_url,
+            self._model,
         )
+
+    @property
+    def model(self) -> str:
+        """The configured model id."""
+        return self._model
+
+    @property
+    def chat_model(self) -> ChatOpenAI:
+        """The ChatOpenAI instance (built on first access)."""
+        self.ensure_ready()
+        assert self._chat_model is not None  # noqa: S101 - set by ensure_ready
+        return self._chat_model
 
     def _build_context_prompt(
         self,
@@ -114,7 +147,7 @@ class LLMClient:
             return {
                 "content": response.content,
                 "metadata": {
-                    "model": self.chat_model.model,
+                    "model": self.model,
                     "source_documents": [doc.id for doc in context_documents],
                 },
             }
@@ -171,7 +204,7 @@ class LLMClient:
             return {
                 "summary": response.content,
                 "metadata": {
-                    "model": self.chat_model.model,
+                    "model": self.model,
                     "style": style,
                     "original_length": len(content),
                 },
@@ -221,7 +254,7 @@ class LLMClient:
             return {
                 "answer": response.content,
                 "metadata": {
-                    "model": self.chat_model.model,
+                    "model": self.model,
                     "source_documents": [
                         {
                             "id": doc.id,
