@@ -168,10 +168,10 @@ class DoclingPipeline:
                     )
                     if batches:
                         logger.info(
-                            f"✓ Smart batching enabled: {len(batches)} chapter-based batches",
+                            f"Smart batching enabled: {len(batches)} chapter-based batches",
                         )
                         logger.info(
-                            f"  Batch sizes range from {min(b[1] - b[0] + 1 for b in batches)} to {max(b[1] - b[0] + 1 for b in batches)} pages",
+                            f"Batch sizes range from {min(b[1] - b[0] + 1 for b in batches)} to {max(b[1] - b[0] + 1 for b in batches)} pages",
                         )
                     else:
                         logger.warning("Could not create smart batches from outline")

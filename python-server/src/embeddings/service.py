@@ -365,7 +365,7 @@ class EmbeddingServiceImplementation:
             # whether content changed since last embedding
             embeddings_current=is_embedded,
             total_chunks=total_chunks,
-            embedding_model=self.settings.embedding.embedding_model_name,
+            embedding_model=self.settings.embedding.model_name,
             vector_collection="document_chunks",
         )
         return status
