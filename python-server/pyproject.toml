@@ -7,10 +7,8 @@ authors = [
 ]
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "sentence-transformers>=5.5.0,<6",
     "langchain-postgres>=0.0.15,<0.0.16",
     "langchain-community>=0.3.31,<0.4",
-    "langchain-huggingface>=0.3.1,<0.4",
     "langchain-openai>=0.3,<0.4",
     "langchain>=0.3.27,<0.4",
     "langchain-core",

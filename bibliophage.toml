@@ -34,9 +34,10 @@ models_dir = "sidecars/cache"
 model_name = "Ministral-3-14B-Instruct-2512-Q8_0"
 
 [embedding]
-# TODO: the download seems to land in a nested subdir
-# would be neat to have all the weights sitting on a big pile for OCD reasons
-# see python-server/src/embeddings/model.py
+# The embedding model is now a flat GGUF served by llama-server from its
+# --models-dir, exactly like the chat weights, so it lands on the same pile
 # Read by the Python server, which runs from python-server/ in dev
 cache_dir = "../tauri/sidecars/cache"
-model_name = "BAAI/bge-large-en-v1.5"
+# model id the Python client sends in the OpenAI "model" field to
+# /v1/embeddings; must match the served GGUF id
+model_name = "bge-large-en-v1.5-q8_0"

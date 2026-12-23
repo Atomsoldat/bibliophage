@@ -1,51 +1,73 @@
-"""Unit tests for embeddings/model.py cache_folder wiring + dim assertion.
+"""Unit tests for the startup embedding-dimension assertion (server.lifespan).
 
-Network-free: HuggingFaceEmbeddings is monkeypatched so no model downloads.
+Network- and DB-free: the embedding call, DB bootstrap, and shutdown are
+stubbed so only the dimension check is exercised.
 Covers:
-- task 4.1: the loader is constructed with cache_folder=<configured cache_dir>
+- task 4.1: startup aborts loudly when the embedding dim != EMBEDDING_DIMENSION,
+  and proceeds when they match.
+- the EMBEDDING_DIMENSION constant stays in sync with the VECTOR(N) in
+  vectors.sql (guard against the two hardcoded copies drifting apart).
 """
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 
-from embeddings import model as model_mod
+import server as server_mod
+from config import EMBEDDING_DIMENSION
 
-
-@pytest.fixture(autouse=True)
-def _reset_singleton():
-    model_mod._embeddings_model = None
-    yield
-    model_mod._embeddings_model = None
+_VECTORS_SQL = Path(server_mod.__file__).parent / "db" / "schema" / "vectors.sql"
 
 
 @pytest.mark.unit
-def test_loader_uses_configured_cache_folder(monkeypatch) -> None:
-    captured = {}
+def test_embedding_dimension_matches_sql_schema() -> None:
+    # EMBEDDING_DIMENSION and the `embedding VECTOR(N)` column are two hardcoded
+    # copies of the same design constant; this guards them against drifting.
+    sql = _VECTORS_SQL.read_text(encoding="utf-8")
+    match = re.search(r"embedding\s+VECTOR\((\d+)\)", sql, re.IGNORECASE)
+    assert match is not None
+    assert int(match.group(1)) == EMBEDDING_DIMENSION
 
-    class _FakeEmbeddings:
-        def __init__(self, *, model_name, model_kwargs, encode_kwargs, cache_folder) -> None:
-            captured["model_name"] = model_name
-            captured["cache_folder"] = cache_folder
 
-    monkeypatch.setattr(model_mod, "HuggingFaceEmbeddings", _FakeEmbeddings)
-    # Force CPU so device resolution needs no GPU.
-    monkeypatch.setattr(model_mod.torch.cuda, "is_available", lambda: False)
-    monkeypatch.setattr(model_mod.torch.xpu, "is_available", lambda: False)
-    monkeypatch.setattr(model_mod.torch.backends.mps, "is_available", lambda: False)
+class _FakeDB:
+    async def ensure_initialised(self) -> None: ...
+    async def initialise_schema(self) -> None: ...
 
-    configured_cache = "../tauri/sidecars/cache"
 
-    class _EmbCfg:
-        model_name = "BAAI/bge-large-en-v1.5"
-        embedding_device = "cpu"
-        cache_dir = configured_cache
+def _stub_db(monkeypatch) -> None:
+    monkeypatch.setattr(server_mod.postgres_db, "get_postgres_db", lambda: _FakeDB())
 
-    class _Settings:
-        embedding = _EmbCfg()
+    async def _noop_close() -> None: ...
 
-    monkeypatch.setattr(model_mod, "get_settings", lambda: _Settings())
+    monkeypatch.setattr(server_mod.postgres_db, "close_database", _noop_close)
 
-    model_mod.get_embeddings_model()
 
-    assert captured["cache_folder"] == configured_cache
+@pytest.mark.unit
+async def test_lifespan_proceeds_when_dim_matches(monkeypatch) -> None:
+    _stub_db(monkeypatch)
+    monkeypatch.setattr(server_mod, "embed_query", lambda _t: [0.0] * EMBEDDING_DIMENSION)
+
+    entered = False
+    async with server_mod.lifespan(server_mod.api_server):
+        entered = True
+    assert entered
+
+
+@pytest.mark.unit
+async def test_lifespan_aborts_on_dim_mismatch(monkeypatch, capsys) -> None:
+    _stub_db(monkeypatch)
+    wrong_dim = EMBEDDING_DIMENSION - 256
+    monkeypatch.setattr(server_mod, "embed_query", lambda _t: [0.0] * wrong_dim)
+
+    with pytest.raises(SystemExit) as exc:
+        async with server_mod.lifespan(server_mod.api_server):
+            pass
+
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert str(wrong_dim) in err
+    assert str(EMBEDDING_DIMENSION) in err
+    assert "Traceback" not in err

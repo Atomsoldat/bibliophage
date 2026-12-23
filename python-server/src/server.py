@@ -13,8 +13,9 @@ from bibliophage.v1alpha3.graph_connect import GraphServiceASGIApplication
 from bibliophage.v1alpha3.pdf_connect import PdfServiceASGIApplication
 from bibliophage.v1alpha3.tag_connect import TagServiceASGIApplication
 from chat.service import ChatServiceImplementation
+from config import EMBEDDING_DIMENSION
 from documents.service import DocumentServiceImplementation
-from embeddings.model import get_embedding_model
+from embeddings.model import embed_query
 from embeddings.service import EmbeddingServiceImplementation
 from graph.service import GraphServiceImplementation
 from ingestion.service import LoadingServiceImplementation
@@ -43,12 +44,24 @@ async def lifespan(app: FastAPI):
     await db.ensure_initialised()
     await db.initialise_schema()
 
-    # Prefetch the embedding model so its download happens here at a visible
-    # log line rather than inside the first user request.
-    # TODO: validate the model's output dimension against the document_chunks.embedding VECTOR(N) column at startup  so a model/schema mismatch fails loudly here instead of corrupting similarity search
+    # Pre-warm the embedding path (first real call to llama-server's
+    # /v1/embeddings) at a visible log line rather than inside a user's first
+    # request, and assert the model's output width equals EMBEDDING_DIMENSION.
+    # That constant must match the `embedding VECTOR(N)` column in
+    # db/schema/vectors.sql; a mismatch corrupts similarity search silently, so
+    # we fail loudly here instead.
     logger.info("Pre-warming embedding model...")
-    get_embedding_model()
-    logger.info("Embedding model ready")
+    actual_dim = len(embed_query("dimension probe"))
+    if actual_dim != EMBEDDING_DIMENSION:
+        print(  # noqa: T201 - intentional user-facing stderr message, not logging
+            f"error: embedding model returns {actual_dim}-dim vectors but "
+            f"EMBEDDING_DIMENSION is {EMBEDDING_DIMENSION} (must match the "
+            f"VECTOR(N) column in vectors.sql). Fix [embedding].model_name or "
+            f"the dimension constant + schema before starting.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    logger.info("Embedding model ready (dim %d)", actual_dim)
 
     yield
     # clean up before shutdown

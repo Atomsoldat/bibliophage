@@ -17,6 +17,7 @@ import pytest
 import config as config_mod
 from config import (
     DEFAULT_DB_PASSWORD,
+    EmbeddingConfig,
     InferenceConfig,
     build_settings,
     load_settings_or_exit,
@@ -58,6 +59,21 @@ def test_loads_database_and_inference_from_toml() -> None:
 def test_inference_default_port_is_9931() -> None:
     inf = InferenceConfig()
     assert inf.port == 9931
+
+
+# ---- EmbeddingConfig: configured GGUF id, no device knob -------------------
+
+
+@pytest.mark.unit
+def test_embedding_default_model_is_served_gguf_id() -> None:
+    emb = EmbeddingConfig()
+    assert emb.model_name == "bge-large-en-v1.5-q8_0"
+
+
+@pytest.mark.unit
+def test_embedding_has_no_device_field() -> None:
+    # The torch device probe is gone; embeddings come from llama-server.
+    assert "embedding_device" not in EmbeddingConfig.model_fields
 
 
 @pytest.mark.unit

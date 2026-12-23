@@ -143,23 +143,29 @@ class InferenceConfig(BaseSettings):
         return f"http://{self.host}:{self.port}/v1"
 
 
+# Embedding vector width. Hardcoded here AND in db/schema/vectors.sql
+# must match the output of the embedding model
+# currently (bge-large-en-v1.5 = 1024). server.py asserts the running model matches this
+# at startup. If you change the embedding model, change this, the SQL column,
+# and EmbeddingConfig.model_name together.
+EMBEDDING_DIMENSION = 1024
+
 class EmbeddingConfig(BaseSettings):
     """Embedding model configuration."""
 
-    model_name: str = Field(default="BAAI/bge-large-en-v1.5")
+    # The served GGUF id llama-server reports for the embedding model. This is
+    # the id we send in the OpenAI "model" field to /v1/embeddings; the user
+    # declares which model is correct here.
+    model_name: str = Field(default="bge-large-en-v1.5-q8_0")
 
-    # Shared model-weights cache (same parent as the llama GGUF weights).
+    # Shared model-weights cache 
     cache_dir: str = Field(default="tauri/sidecars/cache")
-
-    # Device for model inference. Empty = auto-detect (cuda > xpu > mps > cpu).
-    embedding_device: str = Field(default="")
 
     model_config = SettingsConfigDict(
         env_prefix="EMBEDDING__",
         case_sensitive=False,
         extra="ignore",
     )
-
 
 class LogConfig(BaseSettings):
     """Logging configuration."""

@@ -38,9 +38,10 @@ CREATE TABLE IF NOT EXISTS document_chunks (
     content TEXT NOT NULL,
     start_position INT NOT NULL,
     end_position INT NOT NULL,
-    -- we decided for the more pythonic way of representing our bounds for now
-    --chunk_length INT NOT NULL,
-    -- 1024 matches BAAI/bge-large-en-v1.5
+    -- 1024 = bge-large-en-v1.5 output width. MUST match EMBEDDING_DIMENSION in
+    -- python-server/src/config.py and the embedding model named in
+    -- [embedding].model_name (bibliophage.toml). server.py asserts the running
+    -- model matches at startup. Change the model -> change all three together.
     embedding VECTOR(1024),
     metadata JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ DEFAULT now(),

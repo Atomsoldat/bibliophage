@@ -1,75 +1,53 @@
-"""Embedding model loader and device resolution.
+"""Embedding model client.
 
-Owns the HuggingFace embeddings singleton and the logic that picks an
-inference device (cpu / cuda / xpu / mps) based on configuration and
-available hardware.
+Embeddings are produced by llama-server's OpenAI-compatible /v1/embeddings
+endpoint (the same server that serves chat, in router mode), not by an
+in-process model. The served model id comes from config — the user declares
+which model is correct in bibliophage.toml; we use that id directly. This
+mirrors chat/llm_access.py and keeps PyTorch out of the embedding path.
 """
 
 from __future__ import annotations
 
 import logging
-import re
 
-import torch
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_openai import OpenAIEmbeddings
 
 from config import get_settings
 
 logger = logging.getLogger(__name__)
 
-_embedding_model: HuggingFaceEmbeddings | None = None
+_embedding_model: OpenAIEmbeddings | None = None
+
+# llama-server ignores the key unless started with --api-key, but the OpenAI
+# SDK requires a non-empty value. Same dummy key as chat/llm_access.py.
+_DUMMY_API_KEY = "sk-no-key-required"
 
 
-def _resolve_embedding_device(override: str) -> str:
-    if re.fullmatch(r"cpu|cuda(:\d+)?|mps|xpu", override):
-        logger.info(f"Embedding device selected via override: {override}")
-        return override
+def get_embedding_model() -> OpenAIEmbeddings:
+    """Get the embedding client singleton.
 
-    if override != "":
-        errormsg = f"Unexpected value for embedding device: {override}"
-        raise ValueError(errormsg)
-
-    # cuda covers both NVIDIA and AMD (ROCm PyTorch exposes torch.cuda API)
-    if torch.cuda.is_available():
-        logger.info("Embedding device detected automatically: cuda")
-        return "cuda"
-    # Intel
-    if torch.xpu.is_available():
-        logger.info("Embedding device detected automatically: xpu")
-        return "xpu"
-    # this is apparently what the Macintosh people use
-    if torch.backends.mps.is_available():
-        logger.info("Embedding device detected automatically: mps")
-        return "mps"
-    logger.info("Embedding device auto detection failed, falling back to cpu")
-    return "cpu"
-
-
-def get_embedding_model() -> HuggingFaceEmbeddings:
-    """Get the embedding model singleton."""
-    global _embedding_model
+    Points at llama-server's /v1 base URL (shared with the chat client) and
+    requests the configured embedding model id. Construction does no network
+    I/O; the first embed call is what actually hits the server.
+    """
+    global _embedding_model  # noqa: PLW0603
     if _embedding_model is None:
         settings = get_settings()
         model_name = settings.embedding.model_name
-        device = _resolve_embedding_device(settings.embedding.embedding_device)
-        # TODO: unify the on-disk model-weights layout. This shares a parent
-        # directory with the llama.cpp GGUF weights (flat .gguf files), but HF
-        # uses its own nested `models--org--name/snapshots/...` layout inside
-        # cache_folder.
-        cache_folder = settings.embedding.cache_dir
+        base_url = settings.inference.base_url
         logger.info(
-            "Loading embedding model: %s on device: %s (cache: %s)",
+            "Initialising embedding client: %s with model %s",
+            base_url,
             model_name,
-            device,
-            cache_folder,
         )
-        _embedding_model = HuggingFaceEmbeddings(
-            model_name=model_name,
-            model_kwargs={"device": device},
-            encode_kwargs={"normalize_embeddings": True},
-            cache_folder=cache_folder,
+        _embedding_model = OpenAIEmbeddings(
+            base_url=base_url,
+            api_key=_DUMMY_API_KEY,
+            model=model_name,
+            check_embedding_ctx_length=False,
         )
-        logger.info(f"Embeddings model loaded: {model_name}")
+        logger.info("Embedding client ready: %s", model_name)
     return _embedding_model
 
 
@@ -78,8 +56,10 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
 
     Returns one vector per input text, in the same order.
     """
+    if not texts:
+        return []
     model = get_embedding_model()
-    logger.info(f"Generating embeddings for {len(texts)} texts")
+    logger.info("Generating embeddings for %d texts", len(texts))
     return model.embed_documents(texts)
 
 
