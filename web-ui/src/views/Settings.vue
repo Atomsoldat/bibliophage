@@ -9,6 +9,10 @@ const downloading = ref(false)
 const downloadMessage = ref<string | null>(null)
 const downloadError = ref<string | null>(null)
 
+const embeddingDownloading = ref(false)
+const embeddingDownloadMessage = ref<string | null>(null)
+const embeddingDownloadError = ref<string | null>(null)
+
 onMounted(() => {
   const savedMode = localStorage.getItem('darkMode')
   darkMode.value = savedMode !== 'false'
@@ -41,6 +45,21 @@ async function downloadModel() {
   }
   finally {
     downloading.value = false
+  }
+}
+
+async function downloadEmbeddingModel() {
+  embeddingDownloading.value = true
+  embeddingDownloadMessage.value = null
+  embeddingDownloadError.value = null
+  try {
+    embeddingDownloadMessage.value = await invoke<string>('download_embedding_model')
+  }
+  catch (err) {
+    embeddingDownloadError.value = String(err)
+  }
+  finally {
+    embeddingDownloading.value = false
   }
 }
 </script>
@@ -98,6 +117,38 @@ async function downloadModel() {
           @click="downloadModel"
         >
           {{ downloading ? 'Downloading…' : 'Download model' }}
+        </button>
+      </div>
+
+      <div class="flex justify-between items-center py-4">
+        <div>
+          <p class="font-semibold">
+            bge-large-en-v1.5 (Q8_0, embeddings)
+          </p>
+          <p class="text-sm opacity-70">
+            Downloads the embedding GGUF into the same local cache directory,
+            served by llama-server alongside the chat model.
+            Preexisting files are verified by sha256 and redownloaded, if they do not match.
+          </p>
+          <p
+            v-if="embeddingDownloadMessage"
+            class="text-sm text-success mt-2"
+          >
+            {{ embeddingDownloadMessage }}
+          </p>
+          <p
+            v-if="embeddingDownloadError"
+            class="text-sm text-error mt-2"
+          >
+            {{ embeddingDownloadError }}
+          </p>
+        </div>
+        <button
+          class="btn btn-primary"
+          :disabled="embeddingDownloading"
+          @click="downloadEmbeddingModel"
+        >
+          {{ embeddingDownloading ? 'Downloading…' : 'Download embedding model' }}
         </button>
       </div>
     </BaseCard>
