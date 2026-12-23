@@ -76,6 +76,7 @@ pub fn run() {
                 .arg(&llama_port)
                 .arg("--models-dir")
                 .arg(&llama_models_dir)
+                .arg("--embeddings")
                 .spawn()
                 .expect("Failed to start llama.cpp server");
 
