@@ -162,13 +162,19 @@ pub fn run() {
                     .shell()
                     .sidecar("pg0")
                     .expect("failed to resolve pg0 sidecar")
+                    // TODO: we used to do this with pg0 0.18.1
+                    // but we had to downgrade it because that version does not work on arch
+                    // when we have a working current pg0 version, we should pass the pw via the 
+                    // env var again
                     // password via env so it does not leak in e.g. ps output
-                    .env("PG0_PASSWORD", pg_password)
+                    //.env("PG0_PASSWORD", pg_password)
                     .arg("start")
                     .arg("--port")
                     .arg(&pg_port)
                     .arg("--username")
                     .arg(&pg_user)
+                    .arg("--password")
+                    .arg(&pg_password)
                     .arg("--database")
                     .arg(&pg_name)
                     .arg("--name")
