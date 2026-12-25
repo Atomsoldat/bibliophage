@@ -58,7 +58,10 @@ for prefix in "" cudart-; do
 done
 
 binary_dir="./bin"
-release="v0.18.1"
+# 18.1 does not work on arch linux as of 20261225 , hence the downgrade
+# https://github.com/hindsightai/pg0/issues/62
+#release="v0.18.1"
+release="v0.17.0"
 tuple="linux-x86_64-gnu"
 url="https://github.com/hindsightai/pg0/releases/download/${release}/pg0-${tuple}"
 # TODO: enable this to support multiple architectures
