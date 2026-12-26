@@ -31,6 +31,7 @@ dependencies = [
     "pymupdf>=1.26.1,<2",
     "datasets>=2.16.0",
     # torch is required but comes from a variant extra below (cpu/cuda/rocm)
+    "xberg>=1.5.5",
 ]
 
 [project.optional-dependencies]

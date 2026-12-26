@@ -3,7 +3,7 @@ import traceback
 
 import bibliophage.v1alpha3.pdf_pb2 as pdf_api
 from config import get_settings
-from ingestion.docling_pipeline import DoclingPipeline
+from ingestion.xberg_pipeline import XbergPipeline
 from db.postgres_db import get_postgres_db
 from proto_converters import datetime_to_proto_ts
 
@@ -11,9 +11,9 @@ logger = logging.getLogger(__name__)
 
 
 class LoadingServiceImplementation:
-    """Loading service implementation using Docling for PDF processing.
+    """Loading service implementation using Xberg for PDF processing.
 
-    This service processes PDFs using docling's batch-based pipeline and stores
+    This service processes PDFs using xberg's batch-based pipeline and stores
     them as Documents in the unified documents collection. The LoadPdf RPC
     returns PDF-specific metadata for compatibility with the PDF upload workflow,
     but the data is stored as a Document internally.
@@ -25,9 +25,9 @@ class LoadingServiceImplementation:
 
         self.db = get_postgres_db()
 
-        # Initialise docling pipeline
+        # Initialise xberg pipeline
         # TODO: Make these configurable via environment variables or request parameters
-        self.docling_pipeline = DoclingPipeline(
+        self.xberg_pipeline = XbergPipeline(
             ocr_batch_size=4,
             layout_batch_size=64,
             table_batch_size=4,
@@ -35,15 +35,15 @@ class LoadingServiceImplementation:
         )
 
         logger.info(
-            "Loading service initialised with Docling pipeline and database repository",
+            "Loading service initialised with Xberg pipeline and database repository",
         )
 
     async def load_pdf(self, request: pdf_api.LoadPdfRequest, ctx):
-        """Load a PDF using docling's batch processing pipeline.
+        """Load a PDF using xberg's batch processing pipeline.
 
         This method:
         1. Validates the request
-        2. Processes PDF using the Docling pipeline
+        2. Processes PDF using the Xberg pipeline
         3. Stores the result as a Document in the unified documents collection
         4. Returns LoadPdfResponse with PDF metadata
 
@@ -61,9 +61,9 @@ class LoadingServiceImplementation:
 
             pdf_bytes = request.file_data
 
-            # Process PDF using Docling pipeline
-            logger.info("Processing PDF with Docling pipeline...")
-            processing_result = self.docling_pipeline.process_pdf(
+            # Process PDF using Xberg pipeline
+            logger.info("Processing PDF with Xberg pipeline...")
+            processing_result = self.xberg_pipeline.process_pdf(
                 pdf_bytes=pdf_bytes,
                 pdf_name=request.pdf.name,
                 use_smart_batching=True,
