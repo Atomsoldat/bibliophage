@@ -27,6 +27,8 @@ lint: linter types deps ded
 
 linter:
     uv run --extra dev ruff check
+format:
+    uv run --extra dev ruff check --fix
 
 types:
     uv run --extra dev ty check
