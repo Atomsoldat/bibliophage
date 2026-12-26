@@ -63,15 +63,13 @@ class LoadingServiceImplementation:
 
             # Process PDF using Xberg pipeline
             logger.info("Processing PDF with Xberg pipeline...")
-            processing_result = self.xberg_pipeline.process_pdf(
+            processing_result = await self.xberg_pipeline.process_pdf(
                 pdf_bytes=pdf_bytes,
                 pdf_name=request.pdf.name,
-                use_smart_batching=True,
-                memory_per_page_mb=67.8,  # TODO: Make configurable
             )
 
             logger.info(
-                f"PDF processing complete: {processing_result['successful_batches']}/{len(processing_result['processed_batches'])} batches succeeded",
+                f"PDF processing complete: {processing_result['successful_batches']}/{processing_result['processed_batches']} batches succeeded",
             )
 
             # Convert protobuf tags to dict format for database storage
@@ -86,7 +84,7 @@ class LoadingServiceImplementation:
             metadata = {
                 "file_size": len(pdf_bytes),
                 "pdf": {
-                    "loading_batch_count": len(processing_result["processed_batches"]),
+                    "loading_batch_count": processing_result["processed_batches"],
                     "vector_chunk_count": vector_chunk_count,
                     "page_count": processing_result["total_pages"],
                 },
@@ -104,7 +102,7 @@ class LoadingServiceImplementation:
             stored_pdf.CopyFrom(request.pdf)
             stored_pdf.id = result["document_id"]
             stored_pdf.page_count = processing_result["total_pages"]
-            stored_pdf.batch_count = len(processing_result["processed_batches"])
+            stored_pdf.batch_count = processing_result["processed_batches"]
             stored_pdf.vector_chunk_count = vector_chunk_count
             stored_pdf.file_size = len(pdf_bytes)
 
@@ -115,7 +113,7 @@ class LoadingServiceImplementation:
 
             return pdf_api.LoadPdfResponse(
                 success=True,
-                message=f"PDF {request.pdf.name} processed successfully ({processing_result['successful_batches']}/{len(processing_result['processed_batches'])} batches)",
+                message=f"PDF {request.pdf.name} processed successfully ({processing_result['successful_batches']}/{processing_result['processed_batches']} batches)",
                 pdf=stored_pdf,
             )
 

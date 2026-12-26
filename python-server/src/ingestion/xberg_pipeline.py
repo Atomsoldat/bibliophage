@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TypedDict
+import  asyncio
 
 from xberg import ExtractInput, extract, ExtractionConfig
 
@@ -59,13 +60,15 @@ class XbergPipeline:
     ):
         # set up some stuff
         pass
+    _config = ExtractionConfig(
+        output_format = "Markdown",
+
+    )
 
     async def process_pdf(
         self,
         pdf_bytes: bytes,
         pdf_name: str,
-        use_smart_batching: bool = True,
-        memory_per_page_mb: float = 67.8,
     ) -> PdfProcessingResult:
         """Process a PDF file and return the extracted markdown content.
 
@@ -98,7 +101,10 @@ class XbergPipeline:
                 # i feel like we should not need this, lets see how that goes
                 #uri=pdf_name,
             ),
-            config=config)
+            config=self._config,
+        )
+
+        print(xberg_result)
 
        # this is obviously very naive
        # TODO: figure out whether we can keep returning the values we currently return as bogus numbers
@@ -111,20 +117,3 @@ class XbergPipeline:
             failed_batches=0,
         )
         #### END XBERG REWRITE
-
-        return result
-
-    def _process_batches(
-        self,
-        pdf_path: Path,
-        batches: list[tuple[int, int, str]],
-        total_pages: int,
-    ) -> PdfProcessingResult:
-
-        return PdfProcessingResult(
-            content=concatenated_content,
-            total_pages=total_pages,
-            processed_batches=processed_batches,
-            successful_batches=successful_batches,
-            failed_batches=failed_batches,
-        )
