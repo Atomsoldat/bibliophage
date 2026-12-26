@@ -5,19 +5,10 @@ The service layer should only interact with this module's public API,
 allowing easy replacement of the PDF processing backend.
 """
 
-import gc
 import logging
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import TypedDict
-import  asyncio
 
-from xberg import ExtractInput, extract, ExtractionConfig
-
-from ingestion.pdf_outline_inspector import (
-    get_pdf_page_count,
-    inspect_pdf_outline,
-)
+from xberg import ExtractInput, ExtractionConfig, extract
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +74,7 @@ class XbergPipeline:
 
         """
         logger.info(f"Processing PDF: {pdf_name}")
-        
+
         # I suppose we could toss multiple pdfs in here
         # is there some smart way we can use that?
         # think of a big pile we toss documents on

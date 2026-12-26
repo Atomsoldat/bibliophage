@@ -5,7 +5,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
-import db.postgres_db as postgres_db
 from bibliophage.v1alpha3.chat_connect import ChatServiceASGIApplication
 from bibliophage.v1alpha3.document_connect import DocumentServiceASGIApplication
 from bibliophage.v1alpha3.embedding_connect import EmbeddingServiceASGIApplication
@@ -14,6 +13,7 @@ from bibliophage.v1alpha3.pdf_connect import PdfServiceASGIApplication
 from bibliophage.v1alpha3.tag_connect import TagServiceASGIApplication
 from chat.service import ChatServiceImplementation
 from config import EMBEDDING_DIMENSION
+from db import postgres_db
 from documents.service import DocumentServiceImplementation
 from embeddings.model import embed_query
 from embeddings.service import EmbeddingServiceImplementation

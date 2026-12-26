@@ -3,8 +3,8 @@ import traceback
 
 import bibliophage.v1alpha3.pdf_pb2 as pdf_api
 from config import get_settings
-from ingestion.xberg_pipeline import XbergPipeline
 from db.postgres_db import get_postgres_db
+from ingestion.xberg_pipeline import XbergPipeline
 from proto_converters import datetime_to_proto_ts
 
 logger = logging.getLogger(__name__)

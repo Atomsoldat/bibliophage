@@ -1,10 +1,8 @@
 import logging
 
-import bibliophage.v1alpha3.embedding_pb2 as embedding_api
 import bibliophage.v1alpha3.tag_pb2 as tag_api
 from db.postgres_db import get_postgres_db
 from proto_converters import (
-    metadata_proto_to_dict,
     row_to_proto_tag,
 )
 

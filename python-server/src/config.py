@@ -158,7 +158,7 @@ class EmbeddingConfig(BaseSettings):
     # declares which model is correct here.
     model_name: str = Field(default="bge-large-en-v1.5-q8_0")
 
-    # Shared model-weights cache 
+    # Shared model-weights cache
     cache_dir: str = Field(default="tauri/sidecars/cache")
 
     model_config = SettingsConfigDict(

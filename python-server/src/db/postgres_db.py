@@ -327,7 +327,7 @@ class BibliophageDatabase:
         if row is None:
             return None
         return {"id": str(row["tag_value_id"]), "name": row["tag_value"]}
-    
+
 
     #### document CRUD ##########################
 
