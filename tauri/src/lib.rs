@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use tauri::Manager;
 use tauri::RunEvent;
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_shell::process::CommandEvent;
@@ -297,11 +296,15 @@ pub fn run() {
             // END pg0 SIDECAR
 
             // BEGIN hindsight SIDECAR
-            // hindsight-api is a python console-script living in its own venv
+            // hindsight-api is a python console-script. In dev we provision it
+            // the same way as the python-server: a uv project lives at
+            // ../hindsight-sidecar (its pyproject.toml declares the hindsight
+            // dependency), and `uv run hindsight-api` auto-syncs the venv on the first invocation
+            // stupid, but it works for dev
+            // TODO: what's the plan for prod o.o ?
             //
-            // Gated on [hindsight].enabled: when false we never start it and
-            // the python-server falls back to its own pgvector search. pg0 is
-            // started above first, because hindsight connects to it.
+            // Gated on dev mode and [hindsight].enabled
+            // pg0 is started above first, because hindsight connects to it.
             //
             // Embeddings reuse our llama-server over its openai-compatible
             // /v1/embeddings, so hindsight pulls no model of its own; the
@@ -310,7 +313,7 @@ pub fn run() {
             // the matching HINDSIGHT_API_RERANKER_* env for an external one.
             //
             // TODO: robustify (readiness wait, reuse, clean shutdown)
-            if cfg.hindsight.enabled {
+            if cfg.dev.mode && cfg.hindsight.enabled {
                 let hs_port = cfg.hindsight.port.to_string();
                 let hs_db_url = cfg.hindsight.database_url.clone();
                 // Embeddings endpoint = our own llama-server's /v1.
@@ -337,17 +340,22 @@ pub fn run() {
                 let reranker_env: Vec<(String, String)> =
                     build_reranker_env(&cfg.hindsight);
 
-                // The hindsight-api console-script in the provisioned venv.
-                // The venv is bundled under the "hindsight" resource dir, so the
-                // console-script sits at hindsight/bin/hindsight-api.
-                let hindsight_api = app.path().resolve(
-                    "hindsight/bin/hindsight-api",
-                    tauri::path::BaseDirectory::Resource,
-                )?;
+                // Launch via `uv run hindsight-api` in the hindsight-sidecar
+                // uv project. Resolved at compile time like the python-server:
+                // CARGO_MANIFEST_DIR is this crate (`tauri/`), so the sibling
+                // project is at ../hindsight-sidecar. uv auto-syncs the venv on
+                // first run and exposes the hindsight-api console-script.
+                let hindsight_sidecar_dir = std::path::Path::new(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../hindsight-sidecar"
+                ));
 
                 let (mut receiver_hindsight, mut _child_hindsight) = app
                     .shell()
-                    .command(hindsight_api)
+                    .command("uv")
+                    .current_dir(hindsight_sidecar_dir)
+                    .arg("run")
+                    .arg("hindsight-api")
                     .arg("--port")
                     .arg(&hs_port)
                     // hindsight reads the rest from env (its documented config
@@ -396,6 +404,11 @@ pub fn run() {
                         }
                     }
                 });
+            } else if cfg.hindsight.enabled {
+                println!(
+                    "[hindsight] dev mode off; not starting the retrieval sidecar; TODO: figure out how to start in prod"
+                     
+                );
             } else {
                 println!(
                     "[hindsight] [hindsight].enabled=false; not starting the \

@@ -1,0 +1,33 @@
+# hindsight retrieval sidecar, as a uv project.
+#
+# This is NOT our code: it is a thin wrapper project whose only job is to
+# declare the hindsight-api dependency so that `uv run` provisions a venv for
+# it on first invocation (auto-sync) and exposes the `hindsight-api`
+# console-script. Tauri launches it in dev with `uv run` in this directory,
+# the same way it launches the python-server. There is no source of our own
+# here on purpose.
+#
+# We depend on hindsight-api-slim, not the hindsight-api meta-package:
+# hindsight-api pulls in hindsight-api-slim[all], and [all] includes local-ml
+# (torch + sentence-transformers, multiple GB) which we do not want. The slim
+# package with only the extras we need keeps torch out entirely:
+#   - embedded-db: pg0-embedded support (we point it at our shared pg0)
+#   - local-onnx:  onnxruntime reranker (hs-rerank-1), offline, no torch
+# Embeddings are served by our own llama.cpp-server, so no local embedding
+# model is needed. The hindsight-api console-script is defined on the slim
+# package, so `uv run hindsight-api` works from this project.
+#
+# TODO: validate that the onnx reranker (hs-rerank-1) loads offline here
+# TODO: how will prod work o.o ? This is fine for dev, but a better solution
+# is needed for distributing this
+
+[project]
+name = "hindsight-sidecar"
+version = "0.1.0"
+description = "Dev provisioning wrapper for the hindsight-api retrieval sidecar"
+# hindsight-api-slim requires >=3.11 (its published Requires-Python); the
+# shell-script venv was built on 3.12. Match upstream, don't over-constrain.
+requires-python = ">=3.11"
+dependencies = [
+    "hindsight-api-slim[local-onnx,embedded-db]==1.4.1",
+]

@@ -1,0 +1,3 @@
+# uv-provisioned environment (created on first `uv run`)
+.venv/
+__pycache__/
