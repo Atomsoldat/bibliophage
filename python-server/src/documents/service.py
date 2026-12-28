@@ -2,7 +2,9 @@ import logging
 
 import bibliophage.v1alpha3.document_pb2 as document_api
 import bibliophage.v1alpha3.embedding_pb2 as embedding_api
+from config import get_settings
 from db.postgres_db import get_postgres_db
+from hindsight.mirror import HindsightMirror, document_type_from_tags
 from proto_converters import (
     datetime_to_proto_ts,
     metadata_proto_to_dict,
@@ -13,9 +15,16 @@ logger = logging.getLogger(__name__)
 
 
 class DocumentServiceImplementation:
-    def __init__(self):
-        """Initialise the document service with database repository."""
-        self.db = get_postgres_db()
+    def __init__(self, db=None, mirror=None):
+        """Initialise the document service with database repository.
+
+        db/mirror are injectable for tests; by default the real postgres
+        repository and a config-built Hindsight mirror are used.
+        """
+        self.db = db if db is not None else get_postgres_db()
+        self.mirror = (
+            mirror if mirror is not None else HindsightMirror(get_settings().hindsight)
+        )
         logger.info("Document service initialised with database repository")
 
     # TODO: figure out where the type of ctx is defined, we  don't use it in the loading service either
@@ -61,6 +70,13 @@ class DocumentServiceImplementation:
         created_ts = datetime_to_proto_ts(response["created_at"])
         stored_document.created_at.CopyFrom(created_ts)
         stored_document.updated_at.CopyFrom(created_ts)
+
+        # Mirror into the Hindsight sidecar after the authoritative write.
+        await self.mirror.mirror_store(
+            response["document_id"],
+            request.document.content,
+            document_type_from_tags(request.document.tags),
+        )
 
         return document_api.StoreDocumentResponse(
             success=True,
@@ -134,6 +150,13 @@ class DocumentServiceImplementation:
         # Re-fetch the full document so server-computed fields are accurate (D-03)
         doc_data = await self.db.get_document_by_id(request.document.id)
         proto_document = row_to_proto_document(doc_data)
+
+        # Mirror the updated content after the authoritative write.
+        await self.mirror.mirror_store(
+            request.document.id,
+            request.document.content,
+            document_type_from_tags(request.document.tags),
+        )
 
         return document_api.UpdateDocumentResponse(
             success=True,
@@ -238,6 +261,10 @@ class DocumentServiceImplementation:
             )
 
         # Chunk deletion is handled by ON DELETE CASCADE on document_chunks FK
+
+        # Mirror the delete into the sidecar after the authoritative delete.
+        await self.mirror.mirror_delete(request.id)
+
         return document_api.DeleteDocumentResponse(
             success=True,
             message=f"Document with ID {request.id} deleted successfully",

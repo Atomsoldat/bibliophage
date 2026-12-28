@@ -32,6 +32,8 @@ dependencies = [
     "datasets>=2.16.0",
     # torch is required but comes from a variant extra below (cpu/cuda/rocm)
     "xberg>=1.5.5",
+    # Hindsight retrieval-sidecar HTTP client
+    "hindsight-client==1.4.1",
 ]
 
 [project.optional-dependencies]

@@ -4,6 +4,7 @@ import traceback
 import bibliophage.v1alpha3.pdf_pb2 as pdf_api
 from config import get_settings
 from db.postgres_db import get_postgres_db
+from hindsight.mirror import HindsightMirror, document_type_from_tags
 from ingestion.xberg_pipeline import XbergPipeline
 from proto_converters import datetime_to_proto_ts
 
@@ -19,20 +20,45 @@ class LoadingServiceImplementation:
     but the data is stored as a Document internally.
     """
 
-    def __init__(self):
-        """Initialise the loading service with configuration from environment variables."""
+    def __init__(self, db=None, xberg_pipeline=None, mirror=None):
+        """Initialise the loading service with configuration from environment variables.
+
+        db/xberg_pipeline/mirror are injectable for tests; defaults build the
+        real repository, Xberg pipeline, and a config-built Hindsight mirror.
+        """
         settings = get_settings()
 
-        self.db = get_postgres_db()
+        # BEGIN Dependency Injection rigamarole
+        # we allow passing a database handle, mirror, and the xberg_pipeline
+        # as arguments to the constructor, so that tests can pass their own fixtures
+        # our code works with the other branch of these if statements, when run "normally"
 
-        # Initialise xberg pipeline
-        # TODO: Make these configurable via environment variables or request parameters
-        self.xberg_pipeline = XbergPipeline(
-            ocr_batch_size=4,
-            layout_batch_size=64,
-            table_batch_size=4,
-            do_ocr=False,
-        )
+        # if no db was passed to the constructor, just get the postgres DB from our singleton
+        # if someone passed us a DB (e.g. a test), use that instead
+        if db is None:
+            self.db = get_postgres_db()
+        else:
+            self.db = db
+
+        # if the constructor does not get passed a pipeline (normal case), build one
+        # otherwise, use what was passed (e.g. for tests)
+        ## TODO: Make these configurable via environment variables or request parameters
+        if xberg_pipeline is None:
+            self.xberg_pipeline = XbergPipeline(
+                ocr_batch_size=4,
+                layout_batch_size=64,
+                table_batch_size=4,
+                do_ocr=False,
+            )
+        else:
+            self.xberg_pipeline = xberg_pipeline
+
+        # i think you get the idea by this point
+        if mirror is None:
+            self.mirror = HindsightMirror(settings.hindsight)
+        else:
+            self.mirror = mirror
+        # END Dependency Injection rigamarole
 
         logger.info(
             "Loading service initialised with Xberg pipeline and database repository",
@@ -95,6 +121,13 @@ class LoadingServiceImplementation:
                 content=processing_result["content"],
                 tags=tags,
                 metadata=metadata,
+            )
+
+            # Mirror the stored markdown into the sidecar after the write.
+            await self.mirror.mirror_store(
+                result["document_id"],
+                processing_result["content"],
+                document_type_from_tags(request.pdf.tags),
             )
 
             # Create response with PDF metadata (for API compatibility)

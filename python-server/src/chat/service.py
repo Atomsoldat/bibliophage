@@ -12,8 +12,11 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from bibliophage.v1alpha3 import chat_pb2 as api
 from chat.llm_access import DocumentContext, get_llm_client
+from config import get_settings
 from db.postgres_db import get_postgres_db
 from embeddings.model import embed_query
+from hindsight.client import HindsightClientWrapper
+from hindsight.recall import HindsightRecallAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +42,16 @@ class ChatServiceImplementation:
         """Initialise the chat service with database and LLM client."""
         self.db = get_postgres_db()
         self.llm = get_llm_client()
+        # Hindsight recall is an opt-in alternative retrieval source. The
+        # adapter is only built when the sidecar is enabled; chat_retrieval
+        # then decides whether it is actually used (vs search_similar).
+        self._hindsight_config = get_settings().hindsight
+        self._recall_adapter: HindsightRecallAdapter | None = None
+        if self._hindsight_config.enabled:
+            self._recall_adapter = HindsightRecallAdapter(
+                HindsightClientWrapper(self._hindsight_config),
+                self.db,
+            )
         logger.info("Chat service initialised")
 
     async def stream_chat(
@@ -76,7 +89,7 @@ class ChatServiceImplementation:
                     if request.HasField("retrieval_top_k")
                     else DEFAULT_RETRIEVAL_TOP_K
                 )
-                retrieved_chunks = await self._fetch_retrieved_chunks(
+                retrieved_chunks = await self._retrieve_chunks(
                     query=request.message,
                     top_k=top_k,
                 )
@@ -149,6 +162,42 @@ class ChatServiceImplementation:
             )
 
         return context_documents
+
+    async def _retrieve_chunks(
+        self,
+        query: str,
+        top_k: int,
+    ) -> list[RetrievedChunkInfo]:
+        """Select the retrieval source and return context chunks.
+
+        When Hindsight recall is the configured source, query it and map its
+        hits to RetrievedChunkInfo; on any failure (e.g. unreachable sidecar)
+        fall back to the existing pgvector search_similar. When not selected,
+        use search_similar directly (the default-safe path).
+        """
+        if self._hindsight_config.chat_retrieval and self._recall_adapter is not None:
+            try:
+                hits = await self._recall_adapter.recall(query)
+            except Exception:
+                logger.warning(
+                    "Hindsight recall failed; falling back to pgvector search_similar.",
+                    exc_info=True,
+                )
+            else:
+                return [
+                    RetrievedChunkInfo(
+                        chunk_id=hit.chunk_id or "",
+                        document_id=hit.document_id,
+                        document_name=hit.document_name,
+                        content=hit.chunk_text,
+                        # Hindsight uses its own fused scoring; expose 0.0 as a
+                        # neutral placeholder since the metadata field is
+                        # informational only.
+                        similarity=0.0,
+                    )
+                    for hit in hits
+                ]
+        return await self._fetch_retrieved_chunks(query=query, top_k=top_k)
 
     async def _fetch_retrieved_chunks(
         self,

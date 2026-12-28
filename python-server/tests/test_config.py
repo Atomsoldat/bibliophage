@@ -18,6 +18,7 @@ import config as config_mod
 from config import (
     DEFAULT_DB_PASSWORD,
     EmbeddingConfig,
+    HindsightConfig,
     InferenceConfig,
     build_settings,
     load_settings_or_exit,
@@ -36,6 +37,9 @@ def _clear_env(monkeypatch) -> None:
         "INFERENCE__HOST",
         "INFERENCE__PORT",
         "DATABASE__PASSWORD",
+        "HINDSIGHT__ENABLED",
+        "HINDSIGHT__PORT",
+        "HINDSIGHT__CHAT_RETRIEVAL",
     ):
         monkeypatch.delenv(var, raising=False)
     # reset the singleton between tests
@@ -145,3 +149,122 @@ def test_no_warning_on_custom_password(caplog, monkeypatch) -> None:
         settings.warn_if_insecure()
     assert settings.database.password == "s3cret-not-default"
     assert not any("insecure" in r.message.lower() for r in caplog.records)
+
+
+# ---- task 1.1: [hindsight] sidecar config section -------------------------
+
+
+@pytest.mark.unit
+def test_hindsight_defaults_when_section_absent(tmp_path) -> None:
+    # With no [hindsight] section, the sidecar is OFF and all fields carry
+    # safe defaults (so a fresh clone behaves exactly as today). Use a toml
+    # that has no [hindsight] table rather than config_path=None, which would
+    # discover the repo's own bibliophage.toml (whose [hindsight] may be
+    # enabled during local dev).
+    toml = tmp_path / "bibliophage.toml"
+    toml.write_text("[database]\nhost = \"localhost\"\n")
+    settings = build_settings(config_path=toml)
+    hs = settings.hindsight
+    assert hs.enabled is False
+    assert hs.chat_retrieval is False
+    # Default strategy treats unknown content conservatively (verbatim, no
+    # observation synthesis).
+    assert hs.strategy_for(None)[1] == "verbatim"
+    assert hs.strategy_for(None)[2] is False
+
+
+@pytest.mark.unit
+def test_hindsight_strategy_for_resolves_document_type() -> None:
+    hs = HindsightConfig()
+    # canon ("rules"): verbatim text, NO observation/consolidation.
+    name, mode, obs = hs.strategy_for("rules")
+    assert mode == "verbatim"
+    assert obs is False
+    # notes ("campaign_notes"): concise distillation WITH observations.
+    name, mode, obs = hs.strategy_for("campaign_notes")
+    assert mode == "concise"
+    assert obs is True
+    # unknown / absent -> default strategy (conservative: verbatim, obs off).
+    for unknown in ("something_else", None, ""):
+        _name, mode, obs = hs.strategy_for(unknown)
+        assert mode == "verbatim"
+        assert obs is False
+
+
+@pytest.mark.unit
+def test_hindsight_has_expected_fields() -> None:
+    # The contract: enabled, host, port, bank_id, database_url, chat_retrieval,
+    # the strategy map, document-type map, and default strategy.
+    fields = HindsightConfig.model_fields
+    for name in (
+        "enabled",
+        "host",
+        "port",
+        "bank_id",
+        "database_url",
+        "chat_retrieval",
+        "strategies",
+        "document_type_strategies",
+        "default_strategy",
+    ):
+        assert name in fields, f"HindsightConfig missing field {name!r}"
+
+
+@pytest.mark.unit
+def test_hindsight_parses_from_toml(tmp_path) -> None:
+    toml = tmp_path / "bibliophage.toml"
+    toml.write_text(
+        "[hindsight]\n"
+        "enabled = true\n"
+        'host = "127.0.0.1"\n'
+        "port = 8888\n"
+        'bank_id = "bibliophage"\n'
+        'database_url = "pg0://hindsight"\n'
+        "chat_retrieval = true\n",
+    )
+    settings = build_settings(config_path=toml)
+    hs = settings.hindsight
+    assert hs.enabled is True
+    assert hs.host == "127.0.0.1"
+    assert hs.port == 8888
+    assert hs.bank_id == "bibliophage"
+    assert hs.database_url == "pg0://hindsight"
+    assert hs.chat_retrieval is True
+
+
+@pytest.mark.unit
+def test_hindsight_strategy_map_overridable_from_toml(tmp_path) -> None:
+    # A project can redefine which document_type maps to which strategy, and
+    # what each strategy does, without code changes.
+    toml = tmp_path / "bibliophage.toml"
+    toml.write_text(
+        "[hindsight]\n"
+        "enabled = true\n"
+        'default_strategy = "canon"\n'
+        "\n"
+        "[hindsight.strategies.canon]\n"
+        'extraction_mode = "verbatim"\n'
+        "enable_observations = false\n"
+        "\n"
+        "[hindsight.strategies.lore]\n"
+        'extraction_mode = "concise"\n'
+        "enable_observations = true\n"
+        "\n"
+        "[hindsight.document_type_strategies]\n"
+        'errata = "canon"\n'
+        'session_log = "lore"\n',
+    )
+    hs = build_settings(config_path=toml).hindsight
+    _n, mode, obs = hs.strategy_for("session_log")
+    assert mode == "concise"
+    assert obs is True
+    _n, mode, obs = hs.strategy_for("errata")
+    assert mode == "verbatim"
+    assert obs is False
+
+
+@pytest.mark.unit
+def test_hindsight_env_prefix_is_hindsight(monkeypatch) -> None:
+    monkeypatch.setenv("HINDSIGHT__PORT", "9999")
+    hs = HindsightConfig()
+    assert hs.port == 9999

@@ -150,6 +150,7 @@ class InferenceConfig(BaseSettings):
 # and EmbeddingConfig.model_name together.
 EMBEDDING_DIMENSION = 1024
 
+
 class EmbeddingConfig(BaseSettings):
     """Embedding model configuration."""
 
@@ -167,12 +168,106 @@ class EmbeddingConfig(BaseSettings):
         extra="ignore",
     )
 
+
 class LogConfig(BaseSettings):
     """Logging configuration."""
 
     log_level: str = Field(default="INFO")
 
     model_config = SettingsConfigDict(
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+
+class HindsightStrategy(BaseSettings):
+    """One Hindsight retain strategy: how a kind of document is ingested.
+
+    ``extraction_mode`` is Hindsight's per-strategy retain mode ("verbatim"
+    keeps the exact text + entity/temporal tagging; "concise" distills facts).
+    ``enable_observations`` gates Hindsight's higher memory layer
+    (observation/consolidation → mental models): off for canonical text we
+    don't want the LLM to editorialise, on for notes where emergent synthesis
+    is the point.
+    """
+
+    extraction_mode: str = Field(default="verbatim")
+    enable_observations: bool = Field(default=False)
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+
+# Built-in strategy set + document_type mapping. Overridable via TOML; chosen so
+# a fresh config does the sensible thing: rules preserved verbatim with no LLM
+# opinions, notes distilled with observations, anything unknown treated
+# like canon (the conservative choice).
+_DEFAULT_STRATEGIES: dict[str, dict[str, object]] = {
+    "canon": {"extraction_mode": "verbatim", "enable_observations": False},
+    "notes": {"extraction_mode": "concise", "enable_observations": True},
+}
+_DEFAULT_DOCTYPE_STRATEGIES: dict[str, str] = {
+    "rules": "canon",
+    "campaign_notes": "notes",
+}
+_DEFAULT_STRATEGY_NAME = "canon"
+
+
+class HindsightConfig(BaseSettings):
+    """Hindsight retrieval-sidecar configuration.
+
+    Addresses a Hindsight sidecar by config only (no runtime discovery). When
+    ``enabled`` is false the sidecar is never contacted and the server behaves
+    exactly as before. ``database_url`` is the ``HINDSIGHT_API_DATABASE_URL``
+    the shell hands the sidecar (a ``pg0://<name>`` marker or a libpq URL);
+    the python-server only reads it to build that launch env, it never
+    connects to Hindsight's Postgres directly.
+    """
+
+    enabled: bool = Field(default=False)
+    host: str = Field(default="127.0.0.1")
+    # Hindsight's own default port is 8888; we always pass --port explicitly.
+    port: int = Field(default=8888)
+    bank_id: str = Field(default="bibliophage")
+    # Passed to the sidecar as HINDSIGHT_API_DATABASE_URL at launch.
+    database_url: str = Field(default="pg0://hindsight")
+    # When true, the chat path retrieves via Hindsight recall instead of the
+    # existing pgvector search_similar. Off by default (search_similar stays
+    # the degrade-safe default).
+    chat_retrieval: bool = Field(default=False)
+
+    # Named retain strategies and the document_type -> strategy map. A document
+    # is mirrored under the strategy its document_type tag maps to; an
+    # unrecognized/absent type falls back to default_strategy. See strategy_for.
+    strategies: dict[str, HindsightStrategy] = Field(
+        default_factory=lambda: {
+            name: HindsightStrategy(**spec)  # type: ignore[arg-type]
+            for name, spec in _DEFAULT_STRATEGIES.items()
+        },
+    )
+    document_type_strategies: dict[str, str] = Field(
+        default_factory=lambda: dict(_DEFAULT_DOCTYPE_STRATEGIES),
+    )
+    default_strategy: str = Field(default=_DEFAULT_STRATEGY_NAME)
+
+    def strategy_for(self, document_type: str | None) -> tuple[str, str, bool]:
+        """Resolve a document_type tag value to (strategy_name, extraction_mode,
+        enable_observations).
+
+        Unknown or absent document_type falls back to default_strategy; a
+        strategy name that isn't defined falls back to a conservative verbatim /
+        observations-off treatment rather than failing the mirror.
+        """
+        name = self.document_type_strategies.get(document_type or "")
+        if name is None:
+            name = self.default_strategy
+        strategy = self.strategies.get(name)
+        if strategy is None:
+            logger.warning("Unsuccesfully tried to determine document strategy, falling back to conservative default")
+            return (name, "verbatim", False)
+        return (name, strategy.extraction_mode, strategy.enable_observations)
+
+    model_config = SettingsConfigDict(
+        env_prefix="HINDSIGHT__",
         case_sensitive=False,
         extra="ignore",
     )
@@ -185,6 +280,7 @@ class Settings(BaseSettings):
     inference: InferenceConfig = Field(default_factory=InferenceConfig)
     embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
     log: LogConfig = Field(default_factory=LogConfig)
+    hindsight: HindsightConfig = Field(default_factory=HindsightConfig)
 
     # This delimiter is what pydantic will but between path elements
     # so abc.def in TOML will be equivalent to ABC__DEF in this scheme
