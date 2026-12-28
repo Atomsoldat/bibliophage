@@ -1,1 +1,2 @@
 sidecars/cache/**
+sidecars/bin/hindsight-venv/**
