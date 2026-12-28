@@ -95,8 +95,6 @@ class XbergPipeline:
             config=self._config,
         )
 
-        print(xberg_result)
-
        # this is obviously very naive
        # TODO: figure out whether we can keep returning the values we currently return as bogus numbers
        # otherwise, get rid of em
