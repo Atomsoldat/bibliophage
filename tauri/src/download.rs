@@ -183,3 +183,15 @@ async fn sha256_of_file(path: &Path) -> Result<[u8; 32], anyhow::Error> {
     }
     Ok(hasher.finalize().into())
 }
+
+// Standalone on-disk checksum validation: hash an already-present file and
+// compare it to an expected sha256. This is the explicit-revalidation
+// counterpart to download_file's fused streaming verify (we don't want to invoke
+// download_file() just to check whether a file is intact/correct, but download_file() validates
+// inline, so it can not call this function either)
+// Not yet wired to a caller 
+#[allow(dead_code)]
+pub async fn verify_file(path: &Path, expected_sha256: &str) -> Result<bool, anyhow::Error> {
+    let actual = sha256_of_file(path).await?;
+    Ok(hex::encode(actual) == expected_sha256)
+}

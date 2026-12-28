@@ -122,6 +122,37 @@ pub struct BibliophageConfig {
     pub hindsight: HindsightConfig,
     #[serde(default)]
     pub dev: DevConfig,
+    #[serde(default)]
+    pub katamari: KatamariConfig,
+}
+
+// Artifact provisioning (katamari) settings. `artifact_dir` is where the shell
+// caches and installs the external (binary / model / cat picture) artifacts it downloads 
+// deserialized as Option so an absent key is detectable; unset falls back to the
+// per-OS default. Overridable via TOML or env, env winning
+#[derive(Debug, Deserialize, Clone, Default)]
+pub struct KatamariConfig {
+    #[serde(default)]
+    pub artifact_dir: Option<PathBuf>,
+}
+
+impl KatamariConfig {
+    /// The artifact directory: the configured value, or the per-OS default.
+    pub fn resolved_artifact_dir(&self) -> Result<PathBuf> {
+        match &self.artifact_dir {
+            Some(dir) => Ok(dir.clone()),
+            None => default_artifact_dir(),
+        }
+    }
+}
+
+/// The per-OS default artifact directory, used when `[katamari].artifact_dir`
+/// is unset. Determined via the same `directories` crate and identity triple
+/// the config-file discovery uses, so both agree on the application identity
+fn default_artifact_dir() -> Result<PathBuf> {
+    let dirs = directories::ProjectDirs::from("de", "lichturm", "bibliophage")
+        .context("could not determine a per-OS cache directory for artifacts")?;
+    Ok(dirs.cache_dir().join("katamari"))
 }
 
 // Development-mode switch. When `mode` is true, child applications that offer

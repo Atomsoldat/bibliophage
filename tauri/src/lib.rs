@@ -9,6 +9,7 @@ use tokio_postgres::NoTls;
 
 mod config;
 mod download;
+mod katamari;
 
 async fn can_connect(conn_str: &str) -> bool {
     let Ok((client, connection)) = tokio_postgres::connect(conn_str, NoTls).await else {
@@ -104,6 +105,16 @@ pub fn run() {
     // cfg here because the RunEvent closure can't borrow cfg.
     let pg0_instance = cfg.database.name.clone();
 
+    // Resolved artifact locations (config.rs is authoritative for the base
+    // dir). Both the setup closure (launching children) and the exit closure
+    // (`pg0 stop`) need the pg0 path, so resolve once here and clone the
+    // owned PathBufs into each closure.
+    let katamari_paths = katamari::Paths::from_base(&cfg.katamari.resolved_artifact_dir().expect("failed to resolve external artifact directory"));
+    let pg0_bin = katamari_paths.pg0_bin();
+    let llama_server_bin = katamari_paths.llama_server_bin();
+    // Path the exit handler spawns for `pg0 stop`.
+    let pg0_bin_for_exit = pg0_bin.clone();
+
     // first, we invoke the default constructor
     // all the chained calls are methods on the Builder struct that modify it
     // and then return self, so we can just chain them
@@ -114,10 +125,15 @@ pub fn run() {
         // so later, this function will be invoked  by tauri and the app handle will be passed
         // and at that point, we can use the app handle to start child processes (:
         .setup(move |app| {
-            let llama = app.path().resolve(
-                "llama.cpp/llama-server",
-                tauri::path::BaseDirectory::Resource,
-            )?;
+            // before we start creating child processes, we have to make sure the stuff
+            // we want to start is actually there; that's why we block until we have done that.
+            // config.rs is authoritative for the artifact dir; katamari installs there.
+            tauri::async_runtime::block_on(katamari::ensure_all(
+                &cfg.katamari.resolved_artifact_dir()
+                    .expect("failed to resolve external artifact directory")
+            )).expect("failed to ensure presence of third party software");
+
+            let llama = llama_server_bin.clone();
             // BEGIN llama.cpp BUNDLED APPLICATION
             // this setup is slightly different from a sidecar, but it makes more sense for the dependency
             // juggling required for llama.cpp; sidecars are expected to be individual binaries, that tauri
@@ -227,8 +243,7 @@ pub fn run() {
                 // stopped on exit via `pg0 stop`
                 let (mut receiver_postgres, _child) = app
                     .shell()
-                    .sidecar("pg0")
-                    .expect("failed to resolve pg0 sidecar")
+                    .command(&pg0_bin)
                     // TODO: we used to do this with pg0 0.18.1
                     // but we had to downgrade it because that version does not work on arch
                     // when we have a working current pg0 version, we should pass the pw via the 
@@ -416,8 +431,7 @@ pub fn run() {
                 println!("[postgres] stopping pg0 instance {}", pg0_instance);
                 let res = tauri::async_runtime::block_on(
                     app.shell()
-                        .sidecar("pg0")
-                        .expect("failed to resolve pg0 sidecar")
+                        .command(&pg0_bin_for_exit)
                         .arg("stop")
                         .arg("--name")
                         .arg(&pg0_instance)

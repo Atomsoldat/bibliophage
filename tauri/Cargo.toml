@@ -33,6 +33,9 @@ config = { version = "0.15", default-features = false, features = ["toml"] }
 # cross-platform per-user / system config directory resolution
 directories = "6"
 tokio-postgres = "0.7"
+# tarball extraction for the llama.cpp artifact bundle
+flate2 = "1"
+tar = "0.4"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

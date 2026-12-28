@@ -101,3 +101,15 @@ chat_retrieval = false
 # gets granian's --reload for live code reloading). Defaults to false; the
 # `--dev` CLI flag forces it on regardless of this setting
 mode = true
+
+[katamari]
+# bibliophage consists of glue code and many other applications and files
+# This section determines where bibliophage stores those external gubbins
+# Downloads land in <artifact_dir>/cache, installs in <artifact_dir>/bin.
+#
+# Leave unset to use the per-OS cache directory (Linux: $XDG_CACHE_HOME or
+# ~/.cache/bibliophage/sidecars; macOS: ~/Library/Caches/...; Windows:
+# %LOCALAPPDATA%\...) resolved at runtime. Override here, or via the
+# BIBLIOPHAGE__KATAMARI__ARTIFACT_DIR environment variable (env wins).
+# TODO: make this match up with all the other funny directories, jeez
+artifact_dir = "./sidecars"
