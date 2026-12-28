@@ -48,7 +48,9 @@ def _stub_db(monkeypatch) -> None:
 @pytest.mark.unit
 async def test_lifespan_proceeds_when_dim_matches(monkeypatch) -> None:
     _stub_db(monkeypatch)
-    monkeypatch.setattr(server_mod, "embed_query", lambda _t: [0.0] * EMBEDDING_DIMENSION)
+    monkeypatch.setattr(
+        server_mod, "embed_query", lambda _t: [0.0] * EMBEDDING_DIMENSION
+    )
 
     entered = False
     async with server_mod.lifespan(server_mod.api_server):

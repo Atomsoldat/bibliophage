@@ -62,7 +62,8 @@ async def test_create_edge_requires_both_endpoints(graph_client, two_test_docume
 
 @pytest.mark.integration
 async def test_get_neighbours_returns_edges_and_documents(
-    graph_client, two_test_documents,
+    graph_client,
+    two_test_documents,
 ):
     a, b = two_test_documents
 

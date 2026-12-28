@@ -120,7 +120,10 @@ async def test_chat_uses_search_similar_when_chat_retrieval_off(monkeypatch) -> 
 
 @pytest.mark.unit
 async def test_chat_uses_recall_when_chat_retrieval_on() -> None:
-    from bibliophage_server.chat.service import ChatServiceImplementation, RetrievedChunkInfo
+    from bibliophage_server.chat.service import (
+        ChatServiceImplementation,
+        RetrievedChunkInfo,
+    )
 
     cfg = HindsightConfig(enabled=True, chat_retrieval=True)
     resp = _FakeResponse(

@@ -84,9 +84,7 @@ def row_to_proto_document(
         tag.name = tag_data.get("name", "")
         # DB read-side enrichment (_hydrate_document_tags) does not yet return
         # tag_value_id alongside the value string, so TagValue.id is left unset here.
-        tag.values.extend(
-            tag_api.TagValue(value=v) for v in tag_data.get("values", [])
-        )
+        tag.values.extend(tag_api.TagValue(value=v) for v in tag_data.get("values", []))
         proto.tags.append(tag)
 
     # Timestamps

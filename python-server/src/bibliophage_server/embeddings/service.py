@@ -167,7 +167,9 @@ class EmbeddingServiceImplementation:
                 char_start=row["start_position"],
                 char_end=row["end_position"],
                 description=meta.get("description", ""),
-                preview=row["content"][:100] + "..." if len(row["content"]) > 100 else row["content"],
+                preview=row["content"][:100] + "..."
+                if len(row["content"]) > 100
+                else row["content"],
             )
             proto_boundaries.append(boundary)
 
@@ -221,7 +223,9 @@ class EmbeddingServiceImplementation:
         try:
             strategy = chunking_strategies.get_strategy(request.config.strategy)
             boundaries = await strategy.propose_chunks(
-                content, request.config, request.document_id,
+                content,
+                request.config,
+                request.document_id,
             )
         except Exception as e:
             logger.error(f"Error generating boundaries: {e}", exc_info=True)
@@ -241,7 +245,8 @@ class EmbeddingServiceImplementation:
         except Exception as e:
             logger.error(f"Error embedding chunks: {e}", exc_info=True)
             return api.EmbedDocumentResponse(
-                success=False, message=f"Failed to embed chunks: {e!s}",
+                success=False,
+                message=f"Failed to embed chunks: {e!s}",
             )
 
         embedding_status = await self._build_embedding_status(request.document_id)
@@ -289,7 +294,8 @@ class EmbeddingServiceImplementation:
             except Exception as e:
                 logger.error(f"Error embedding chunks: {e}", exc_info=True)
                 return api.EmbedDocumentResponse(
-                    success=False, message=f"Failed to embed chunks: {e!s}",
+                    success=False,
+                    message=f"Failed to embed chunks: {e!s}",
                 )
 
         # TODO: Why do we do this here?
@@ -312,7 +318,9 @@ class EmbeddingServiceImplementation:
         # define a set of tuples, we match the exact pairings later
         # set theory, yaaaay
         desired_positions = {(i.char_start, i.char_end) for i in boundaries_desired}
-        current_positions = {(i["start_position"], i["end_position"]) for i in boundaries_current}
+        current_positions = {
+            (i["start_position"], i["end_position"]) for i in boundaries_current
+        }
 
         for i in boundaries_desired:
             if (i.char_start, i.char_end) in current_positions:
@@ -330,7 +338,6 @@ class EmbeddingServiceImplementation:
                 chunk_ids_to_delete.append(i["chunk_id"])
 
         return BoundaryDiff(to_embed=boundaries_to_embed, to_delete=chunk_ids_to_delete)
-
 
     @staticmethod
     def _boundaries_to_chunks(

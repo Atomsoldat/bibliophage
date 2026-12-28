@@ -262,7 +262,9 @@ class HindsightConfig(BaseSettings):
             name = self.default_strategy
         strategy = self.strategies.get(name)
         if strategy is None:
-            logger.warning("Unsuccesfully tried to determine document strategy, falling back to conservative default")
+            logger.warning(
+                "Unsuccesfully tried to determine document strategy, falling back to conservative default"
+            )
             return (name, "verbatim", False)
         return (name, strategy.extraction_mode, strategy.enable_observations)
 

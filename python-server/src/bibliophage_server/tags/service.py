@@ -9,7 +9,6 @@ from bibliophage_server.proto_converters import (
 logger = logging.getLogger(__name__)
 
 
-
 class TagServiceImplementation:
     def __init__(self):
         """Initialise the tag service with database repository."""
@@ -22,16 +21,19 @@ class TagServiceImplementation:
         request: tag_api.StoreTagRequest,
         ctx,
     ) -> tag_api.StoreTagResponse:
-
         try:
             # if the frontend has not set the colour for the tag, we need to set a default colour so that
             # the database constraint requiring a is fulfilled
             if request.tag.colour == "":
                 selected_colour = "#4a4343"
-                logger.info(f"Received StoreTagRequest for tag: {request.tag.name}; no colour choice stated; using default colour : {selected_colour}")
+                logger.info(
+                    f"Received StoreTagRequest for tag: {request.tag.name}; no colour choice stated; using default colour : {selected_colour}"
+                )
             else:
                 selected_colour = request.tag.colour
-                logger.info(f"Received StoreTagRequest for tag: {request.tag.name} desired colour is: {selected_colour}")
+                logger.info(
+                    f"Received StoreTagRequest for tag: {request.tag.name} desired colour is: {selected_colour}"
+                )
             response = await self.db.store_tag(
                 name=request.tag.name,
                 colour=selected_colour,
@@ -99,14 +101,14 @@ class TagServiceImplementation:
                 success=False,
                 message=f"Tag with ID {request.id} could not be renamed to {request.name}",
             )
-        tag=tag_api.Tag()
-        tag.name=renamed["name"]
-        tag.id=renamed["id"]
+        tag = tag_api.Tag()
+        tag.name = renamed["name"]
+        tag.id = renamed["id"]
 
         return tag_api.RenameTagResponse(
             success=True,
             message=f"Tag with ID {request.id} renamed to {request.name} successfully",
-            tag=tag
+            tag=tag,
         )
 
     async def update_tag_colour(
@@ -127,15 +129,15 @@ class TagServiceImplementation:
             )
         # TODO: we must make the SQL return the tag with its name, so that this does not have to
         # go fetch it
-        tag=tag_api.Tag()
-        tag.name=upd00t["title"]
-        tag.id=str(upd00t["tag_id"])
-        tag.colour=upd00t["colour"]
+        tag = tag_api.Tag()
+        tag.name = upd00t["title"]
+        tag.id = str(upd00t["tag_id"])
+        tag.colour = upd00t["colour"]
 
         return tag_api.UpdateTagColourResponse(
             success=True,
             message=f"Tag with ID {request.id} recoloured to {request.colour} successfully",
-            tag=tag
+            tag=tag,
         )
 
     async def store_tag_value(
@@ -213,14 +215,14 @@ class TagServiceImplementation:
                 success=False,
                 message=f"Tag value with ID {request.id} could not be renamed to {request.name}",
             )
-        tag_value=tag_api.Tag()
-        tag_value.name=renamed["name"]
-        tag_value.id=renamed["id"]
+        tag_value = tag_api.Tag()
+        tag_value.name = renamed["name"]
+        tag_value.id = renamed["id"]
 
         return tag_api.RenameTagValueResponse(
             success=True,
             message=f"Tag value with ID {request.id} renamed to {request.name} successfully",
-            tag_value=tag_value
+            tag_value=tag_value,
         )
 
     async def get_tag(

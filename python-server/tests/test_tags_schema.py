@@ -11,7 +11,11 @@ import logging
 import psycopg
 import pytest
 
-from bibliophage_server.db.postgres_db import BibliophageDatabase, close_database, get_postgres_db
+from bibliophage_server.db.postgres_db import (
+    BibliophageDatabase,
+    close_database,
+    get_postgres_db,
+)
 
 logger = logging.getLogger(__name__)
 

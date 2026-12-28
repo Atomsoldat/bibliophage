@@ -60,7 +60,9 @@ async def reindex(
             doc_type = _document_type_from_db_tags(row.get("tags"))
             strategy, _mode, _obs = config.strategy_for(doc_type)
             await client.retain(
-                row["document_id"], row["content"], strategy=strategy,
+                row["document_id"],
+                row["content"],
+                strategy=strategy,
             )
             retained += 1
         page_number += 1

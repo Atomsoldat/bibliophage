@@ -16,7 +16,6 @@ class CanonServiceImplementation:
         self.db = get_postgres_db()
         logger.info("Canon service initialized with database repository")
 
-
     # TODO: figure out where the type of ctx is defined, we  don't use it in the loading service either
     async def store_canon(
         self,
@@ -26,7 +25,6 @@ class CanonServiceImplementation:
         logger.info(
             f"Received StoreCanonRequest for canon: {request.canon.name}",
         )
-
 
         # Convert protobuf tags to dict format for database storage
         tags = []
@@ -45,8 +43,6 @@ class CanonServiceImplementation:
                 message=str(e),
             )
 
-
-
         # Create response with stored canon metadata
         stored_canon = canon_api.Canon()
         stored_canon.CopyFrom(request.canon)
@@ -63,7 +59,6 @@ class CanonServiceImplementation:
             message=f"Canon '{stored_canon.name}' stored successfully",
             canon=stored_canon,
         )
-
 
     async def get_canon(
         self,
@@ -88,7 +83,6 @@ class CanonServiceImplementation:
             canon=canon,
         )
 
-
     async def update_canon(
         self,
         request: canon_api.UpdateCanonRequest,
@@ -105,8 +99,7 @@ class CanonServiceImplementation:
 
         # Convert protobuf tags to dict format for database storage
         tags = [
-            {"name": tag.name, "values": list(tag.values)}
-            for tag in request.canon.tags
+            {"name": tag.name, "values": list(tag.values)} for tag in request.canon.tags
         ]
 
         try:
@@ -139,7 +132,6 @@ class CanonServiceImplementation:
             message="Canon updated successfully",
             canon=proto_canon,
         )
-
 
     ############################ REWRITE ##################################
     async def search_canons(

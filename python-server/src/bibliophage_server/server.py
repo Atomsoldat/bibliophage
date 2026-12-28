@@ -118,12 +118,24 @@ api_server.add_middleware(
 _interceptors = [LoggingInterceptor()]
 
 service_endpoints = [
-    PdfServiceASGIApplication(service=LoadingServiceImplementation(), interceptors=_interceptors),
-    TagServiceASGIApplication(service=TagServiceImplementation(), interceptors=_interceptors),
-    DocumentServiceASGIApplication(service=DocumentServiceImplementation(), interceptors=_interceptors),
-    ChatServiceASGIApplication(service=ChatServiceImplementation(), interceptors=_interceptors),
-    EmbeddingServiceASGIApplication(service=EmbeddingServiceImplementation(), interceptors=_interceptors),
-    GraphServiceASGIApplication(service=GraphServiceImplementation(), interceptors=_interceptors),
+    PdfServiceASGIApplication(
+        service=LoadingServiceImplementation(), interceptors=_interceptors
+    ),
+    TagServiceASGIApplication(
+        service=TagServiceImplementation(), interceptors=_interceptors
+    ),
+    DocumentServiceASGIApplication(
+        service=DocumentServiceImplementation(), interceptors=_interceptors
+    ),
+    ChatServiceASGIApplication(
+        service=ChatServiceImplementation(), interceptors=_interceptors
+    ),
+    EmbeddingServiceASGIApplication(
+        service=EmbeddingServiceImplementation(), interceptors=_interceptors
+    ),
+    GraphServiceASGIApplication(
+        service=GraphServiceImplementation(), interceptors=_interceptors
+    ),
 ]
 
 # ASGI (Asynchronous Server Gateway Interface) is a python concept for

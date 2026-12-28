@@ -162,7 +162,7 @@ def test_hindsight_defaults_when_section_absent(tmp_path) -> None:
     # discover the repo's own bibliophage.toml (whose [hindsight] may be
     # enabled during local dev).
     toml = tmp_path / "bibliophage.toml"
-    toml.write_text("[database]\nhost = \"localhost\"\n")
+    toml.write_text('[database]\nhost = "localhost"\n')
     settings = build_settings(config_path=toml)
     hs = settings.hindsight
     assert hs.enabled is False

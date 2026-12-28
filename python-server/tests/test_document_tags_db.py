@@ -10,7 +10,11 @@ import logging
 
 import pytest
 
-from bibliophage_server.db.postgres_db import BibliophageDatabase, close_database, get_postgres_db
+from bibliophage_server.db.postgres_db import (
+    BibliophageDatabase,
+    close_database,
+    get_postgres_db,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +120,6 @@ async def test_store_document_unknown_tag_raises(tag_db):
             tags=[{"name": "not_a_real_tag", "values": ["x"]}],
             metadata=None,
         )
-
 
 
 @pytest.mark.integration

@@ -182,7 +182,8 @@ async def two_test_documents(document_client):
             )
         except Exception as e:
             logger.warning(
-                f"Failed to cleanup test document {doc.id}: {e}", exc_info=True,
+                f"Failed to cleanup test document {doc.id}: {e}",
+                exc_info=True,
             )
 
 

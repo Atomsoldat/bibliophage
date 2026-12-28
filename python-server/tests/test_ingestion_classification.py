@@ -24,7 +24,9 @@ class _FakeDoclingPipeline:
     def __init__(self, *args, **kwargs):
         pass
 
-    def process_pdf(self, *, pdf_bytes, pdf_name, use_smart_batching, memory_per_page_mb):
+    def process_pdf(
+        self, *, pdf_bytes, pdf_name, use_smart_batching, memory_per_page_mb
+    ):
         return {
             "content": "fake content",
             "processed_batches": [1],
@@ -49,7 +51,9 @@ class _FakeDb:
 @pytest.fixture
 def ingestion_service(monkeypatch):
     fake_db = _FakeDb()
-    monkeypatch.setattr(ingestion_service_module, "DoclingPipeline", _FakeDoclingPipeline)
+    monkeypatch.setattr(
+        ingestion_service_module, "DoclingPipeline", _FakeDoclingPipeline
+    )
     monkeypatch.setattr(ingestion_service_module, "get_postgres_db", lambda: fake_db)
     monkeypatch.setattr(ingestion_service_module, "get_settings", lambda: None)
     service = LoadingServiceImplementation()
@@ -86,7 +90,9 @@ async def test_load_pdf_metadata_has_no_publication_type(ingestion_service):
 
 
 @pytest.mark.unit
-async def test_load_pdf_does_not_set_document_type_when_caller_omits_it(ingestion_service):
+async def test_load_pdf_does_not_set_document_type_when_caller_omits_it(
+    ingestion_service,
+):
     service, fake_db = ingestion_service
 
     await service.load_pdf(_make_request(), ctx=None)
@@ -106,7 +112,9 @@ async def test_load_pdf_preserves_caller_supplied_document_type_tag(ingestion_se
 
     await service.load_pdf(request, ctx=None)
 
-    assert fake_db.calls[0]["tags"] == [{"name": "document_type", "values": ["rulebook"]}]
+    assert fake_db.calls[0]["tags"] == [
+        {"name": "document_type", "values": ["rulebook"]}
+    ]
 
 
 @pytest.mark.unit

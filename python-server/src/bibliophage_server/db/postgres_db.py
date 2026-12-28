@@ -27,7 +27,7 @@ from pgvector.psycopg import register_vector_async
 from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Json, Jsonb
-from psycopg_pool import AsyncConnectionPool, PoolTimeout
+from psycopg_pool import AsyncConnectionPool
 
 from bibliophage_server.config import get_settings
 
@@ -85,7 +85,6 @@ class BibliophageDatabase:
     # up after this long if the DB never comes up (e.g. server started before pg0).
     _CONNECT_TIMEOUT = 10.0
 
-
     #### pool lifecycle ##########################
 
     async def ensure_initialised(self) -> None:
@@ -105,8 +104,8 @@ class BibliophageDatabase:
             await self._pool.open()
             await self._pool.wait(timeout=self._CONNECT_TIMEOUT)
             logger.info("PostgreSQL connection pool initialised")
-        except Exception as e:
-            logger.exception(f"Failed to initialise PostgreSQL pool")
+        except Exception:
+            logger.exception("Failed to initialise PostgreSQL pool")
             self._pool = None
             raise
 
@@ -128,7 +127,9 @@ class BibliophageDatabase:
     #### SQL primitives ##########################
 
     async def fetchone(
-        self, query: str | sql.Composable, params: Any = None,
+        self,
+        query: str | sql.Composable,
+        params: Any = None,
     ) -> dict[str, Any] | None:
         """Execute a query and return a single row as a dict, or None."""
         async with self._pool.connection() as conn:
@@ -137,7 +138,9 @@ class BibliophageDatabase:
             return await cursor.fetchone()
 
     async def fetchall(
-        self, query: str | sql.Composable, params: Any = None,
+        self,
+        query: str | sql.Composable,
+        params: Any = None,
     ) -> list[dict[str, Any]]:
         """Execute a query and return all rows as a list of dicts."""
         async with self._pool.connection() as conn:
@@ -146,7 +149,9 @@ class BibliophageDatabase:
             return await cursor.fetchall()
 
     async def execute(
-        self, query: str | sql.Composable, params: Any = None,
+        self,
+        query: str | sql.Composable,
+        params: Any = None,
     ) -> int:
         """Execute a statement and return the number of affected rows."""
         async with self._pool.connection() as conn:
@@ -199,10 +204,12 @@ class BibliophageDatabase:
         }
         logger.info(f"Tag stored: {result['tag_id']}")
         return result
+
     async def delete_tag(self, tag_id: str):
         delete_sql = sql.SQL("DELETE FROM tags WHERE tag_id = %(tag_id)s")
         count = await self.execute(delete_sql, {"tag_id": tag_id})
         return count == 1
+
     async def rename_tag(self, tag_id: str, name: str):
         update_sql = sql.SQL("""
             UPDATE tags
@@ -213,10 +220,13 @@ class BibliophageDatabase:
 
         try:
             async with self.transaction() as conn:
-                cursor = await conn.execute(update_sql, {
-                    "name": name,
-                    "tag_id": tag_id,
-                })
+                cursor = await conn.execute(
+                    update_sql,
+                    {
+                        "name": name,
+                        "tag_id": tag_id,
+                    },
+                )
                 cursor.row_factory = dict_row
                 row = await cursor.fetchone()
         except psycopg.errors.UniqueViolation as e:
@@ -225,6 +235,7 @@ class BibliophageDatabase:
         if row is None:
             return None
         return {"id": str(row["tag_id"]), "name": row["title"]}
+
     async def recolour_tag(self, tag_id: str, colour: str):
         update_sql = sql.SQL("""
             UPDATE tags
@@ -233,15 +244,18 @@ class BibliophageDatabase:
             RETURNING *
         """)
         async with self.transaction() as conn:
-            cursor = await conn.execute(update_sql, {
-                "colour": colour,
-                "tag_id": tag_id,
-            })
+            cursor = await conn.execute(
+                update_sql,
+                {
+                    "colour": colour,
+                    "tag_id": tag_id,
+                },
+            )
             cursor.row_factory = dict_row
             row = await cursor.fetchone()
             return row
-    async def get_tag_by_id(self, tag_id: str, count_docs: bool, count_values: bool):
 
+    async def get_tag_by_id(self, tag_id: str, count_docs: bool, count_values: bool):
         async with self.transaction() as conn:
             fetch_sql = sql.SQL("SELECT * FROM tags WHERE tag_id = %(tag_id)s")
             cursor = await conn.execute(fetch_sql, {"tag_id": tag_id})
@@ -250,14 +264,22 @@ class BibliophageDatabase:
             if row is None:
                 return None
             if count_docs:
-                count_docs_sql = sql.SQL("SELECT COUNT(*) FROM map_documents_to_tags WHERE tag_id = %(tag_id)s")
-                docs_count_cursor = await conn.execute(count_docs_sql, {"tag_id": tag_id})
+                count_docs_sql = sql.SQL(
+                    "SELECT COUNT(*) FROM map_documents_to_tags WHERE tag_id = %(tag_id)s"
+                )
+                docs_count_cursor = await conn.execute(
+                    count_docs_sql, {"tag_id": tag_id}
+                )
                 docs_count_cursor.row_factory = dict_row
                 number_of_docs = await docs_count_cursor.fetchone()
                 row["document_count"] = number_of_docs["count"]
             if count_values:
-                count_values_sql = sql.SQL("SELECT COUNT(*) FROM tag_values WHERE tag_id = %(tag_id)s")
-                values_count_cursor = await conn.execute(count_values_sql, {"tag_id": tag_id})
+                count_values_sql = sql.SQL(
+                    "SELECT COUNT(*) FROM tag_values WHERE tag_id = %(tag_id)s"
+                )
+                values_count_cursor = await conn.execute(
+                    count_values_sql, {"tag_id": tag_id}
+                )
                 values_count_cursor.row_factory = dict_row
                 number_of_values = await values_count_cursor.fetchone()
                 row["value_count"] = number_of_values["count"]
@@ -279,6 +301,7 @@ class BibliophageDatabase:
             {"id": str(row["tag_id"]), "name": row["title"], "colour": row["colour"]}
             for row in rows
         ]
+
     async def store_tag_value(self, tag_id: str, value: str):
         insert_sql = sql.SQL("""
             INSERT INTO tag_values
@@ -307,10 +330,14 @@ class BibliophageDatabase:
         }
         logger.info(f"Tag value stored: {result['tag_value_id']}")
         return result
+
     async def delete_tag_value(self, tag_value_id: str):
-        delete_sql = sql.SQL("DELETE FROM tag_values WHERE tag_value_id = %(tag_value_id)s")
+        delete_sql = sql.SQL(
+            "DELETE FROM tag_values WHERE tag_value_id = %(tag_value_id)s"
+        )
         count = await self.execute(delete_sql, {"tag_value_id": tag_value_id})
         return count == 1
+
     async def rename_tag_value(self, tag_value_id: str, value: str):
         update_sql = sql.SQL("""
             UPDATE tag_values
@@ -320,10 +347,13 @@ class BibliophageDatabase:
         """)
         try:
             async with self.transaction() as conn:
-                cursor = await conn.execute(update_sql, {
-                    "value": value,
-                    "tag_value_id": tag_value_id,
-                })
+                cursor = await conn.execute(
+                    update_sql,
+                    {
+                        "value": value,
+                        "tag_value_id": tag_value_id,
+                    },
+                )
                 cursor.row_factory = dict_row
                 row = await cursor.fetchone()
         except psycopg.errors.UniqueViolation as e:
@@ -332,7 +362,6 @@ class BibliophageDatabase:
         if row is None:
             return None
         return {"id": str(row["tag_value_id"]), "name": row["tag_value"]}
-
 
     #### document CRUD ##########################
 
@@ -479,7 +508,9 @@ class BibliophageDatabase:
 
     async def get_document_by_id(self, document_id: str) -> dict[str, Any] | None:
         """Retrieve a document by ID, enriched with tags."""
-        fetch_sql = sql.SQL("SELECT * FROM documents WHERE document_id = %(document_id)s")
+        fetch_sql = sql.SQL(
+            "SELECT * FROM documents WHERE document_id = %(document_id)s"
+        )
         row = await self.fetchone(fetch_sql, {"document_id": document_id})
         if row is None:
             return None
@@ -526,21 +557,30 @@ class BibliophageDatabase:
                     embeddings_current = %(embeddings_current)s
                 WHERE document_id = %(document_id)s
             """)
-            await conn.execute(update_sql, {
-                "name": name,
-                "metadata": Jsonb(metadata or {}),
-                "content": content,
-                "character_count": character_count,
-                "embeddings_current": embeddings_current,
-                "document_id": document_id,
-            })
+            await conn.execute(
+                update_sql,
+                {
+                    "name": name,
+                    "metadata": Jsonb(metadata or {}),
+                    "content": content,
+                    "character_count": character_count,
+                    "embeddings_current": embeddings_current,
+                    "document_id": document_id,
+                },
+            )
 
-        logger.info("Document updated: %s (embeddings_current=%s)", document_id, embeddings_current)
+        logger.info(
+            "Document updated: %s (embeddings_current=%s)",
+            document_id,
+            embeddings_current,
+        )
         return {"document_id": document_id}
 
     async def delete_document(self, document_id: str) -> bool:
         """Delete a document (cascades to document_chunks). Returns True if deleted."""
-        delete_sql = sql.SQL("DELETE FROM documents WHERE document_id = %(document_id)s")
+        delete_sql = sql.SQL(
+            "DELETE FROM documents WHERE document_id = %(document_id)s"
+        )
         count = await self.execute(delete_sql, {"document_id": document_id})
         return count == 1
 
@@ -595,7 +635,11 @@ class BibliophageDatabase:
         )
         query_count = sql.SQL("SELECT COUNT(*) FROM documents") + where
 
-        params_data = {**params, "page_size": page_size, "offset": page_number * page_size}
+        params_data = {
+            **params,
+            "page_size": page_size,
+            "offset": page_number * page_size,
+        }
 
         documents = await self.fetchall(query_data, params_data)
         documents = await self._enrich_documents_with_junction_data(documents)
@@ -604,7 +648,6 @@ class BibliophageDatabase:
         total = count_row["count"] if count_row else 0
 
         return documents, total
-
 
     #### vector / chunk operations ##########################
 
@@ -621,7 +664,7 @@ class BibliophageDatabase:
         Computing the vectors is the responsibility of embeddings.embed_texts.
         """
         if not chunks:
-            errmsg="Chunks list cannot be empty"
+            errmsg = "Chunks list cannot be empty"
             raise ValueError(errmsg)
         if len(chunks) != len(embeddings):
             errmsg = (
@@ -642,14 +685,16 @@ class BibliophageDatabase:
         rows = []
         for i, chunk in enumerate(chunks):
             meta = chunk.get("metadata", {})
-            rows.append({
-                "document_id": document_id,
-                "content": chunk["content"],
-                "embedding": embeddings[i],
-                "start_position": meta.get("char_start", 0),
-                "end_position": meta.get("char_end", len(chunk["content"])),
-                "metadata": Jsonb(meta),
-            })
+            rows.append(
+                {
+                    "document_id": document_id,
+                    "content": chunk["content"],
+                    "embedding": embeddings[i],
+                    "start_position": meta.get("char_start", 0),
+                    "end_position": meta.get("char_end", len(chunk["content"])),
+                    "metadata": Jsonb(meta),
+                }
+            )
 
         # executemany needs a cursor to be instantiated
         # the conn.execute() we normally use for one-offs is syntactic sugar on the connection class  that
@@ -788,7 +833,10 @@ class BibliophageDatabase:
         row = await self.fetchone(insert_sql, params)
         logger.info(
             "Edge inserted: %s (%s → %s, %s)",
-            row["edge_id"], row["source_id"], row["target_id"], row["relationship"],
+            row["edge_id"],
+            row["source_id"],
+            row["target_id"],
+            row["relationship"],
         )
         return row
 
@@ -816,7 +864,8 @@ class BibliophageDatabase:
         edges = await self.fetchall(edges_sql, {"document_id": document_id})
 
         neighbour_ids = {
-            str(edge["target_id"]) if str(edge["source_id"]) == document_id
+            str(edge["target_id"])
+            if str(edge["source_id"]) == document_id
             else str(edge["source_id"])
             for edge in edges
         }

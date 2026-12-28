@@ -73,12 +73,15 @@ class GraphServiceImplementation:
     ) -> graph_api.CreateEdgeResponse:
         logger.info(
             "CreateEdge: %s → %s (%s)",
-            request.source_node_id, request.target_node_id, request.relationship,
+            request.source_node_id,
+            request.target_node_id,
+            request.relationship,
         )
 
         if not request.source_node_id or not request.target_node_id:
             return graph_api.CreateEdgeResponse(
-                success=False, message="source_node_id and target_node_id are required",
+                success=False,
+                message="source_node_id and target_node_id are required",
             )
 
         relationship = request.relationship or "RELATED"
@@ -93,20 +96,25 @@ class GraphServiceImplementation:
         except psycopg.errors.ForeignKeyViolation as err:
             # One of the endpoints isn't a real document.
             return graph_api.CreateEdgeResponse(
-                success=False, message=f"endpoint does not exist: {err}",
+                success=False,
+                message=f"endpoint does not exist: {err}",
             )
         except psycopg.errors.UniqueViolation:
             return graph_api.CreateEdgeResponse(
-                success=False, message="edge already exists",
+                success=False,
+                message="edge already exists",
             )
         except psycopg.errors.CheckViolation as err:
             # Self-loop, or a directed-only insert we missed canonicalising.
             return graph_api.CreateEdgeResponse(
-                success=False, message=f"invalid edge: {err}",
+                success=False,
+                message=f"invalid edge: {err}",
             )
 
         return graph_api.CreateEdgeResponse(
-            success=True, message="edge created", edge=_row_to_proto_edge(row),
+            success=True,
+            message="edge created",
+            edge=_row_to_proto_edge(row),
         )
 
     async def delete_edge(
@@ -118,7 +126,8 @@ class GraphServiceImplementation:
         deleted = await self.db.delete_edge(request.id)
         if not deleted:
             return graph_api.DeleteEdgeResponse(
-                success=False, message=f"edge {request.id} not found",
+                success=False,
+                message=f"edge {request.id} not found",
             )
         return graph_api.DeleteEdgeResponse(success=True, message="edge deleted")
 
@@ -133,7 +142,8 @@ class GraphServiceImplementation:
 
         if not request.document_id:
             return graph_api.GetNeighboursResponse(
-                success=False, message="document_id is required",
+                success=False,
+                message="document_id is required",
             )
 
         neighbour_rows, edge_rows = await self.db.get_neighbours(request.document_id)
@@ -160,7 +170,8 @@ class GraphServiceImplementation:
         edge_rows = await self.db.list_edges_between(list(request.document_ids))
 
         response = graph_api.ListEdgesResponse(
-            success=True, message=f"{len(edge_rows)} edge(s)",
+            success=True,
+            message=f"{len(edge_rows)} edge(s)",
         )
         for row in edge_rows:
             response.edges.append(_row_to_proto_edge(row))

@@ -23,7 +23,7 @@ from bibliophage_server.documents.service import DocumentServiceImplementation
 from bibliophage_server.hindsight.mirror import HindsightMirror
 from bibliophage_server.ingestion.service import LoadingServiceImplementation
 
-_NOW = _dt.datetime(2026, 1, 1, tzinfo=_dt.timezone.utc)
+_NOW = _dt.datetime(2026, 1, 1, tzinfo=_dt.UTC)
 
 
 class RecordingMirror:
@@ -33,7 +33,10 @@ class RecordingMirror:
         self._log = log
 
     async def mirror_store(
-        self, document_id: str, content: str, document_type: str | None = None,
+        self,
+        document_id: str,
+        content: str,
+        document_type: str | None = None,
     ) -> None:
         self._log.append(("mirror_store", document_id, content, document_type))
 
@@ -208,7 +211,7 @@ async def test_mirror_resolves_document_type_to_strategy() -> None:
     assert client.retained == [
         ("doc-r", "rule text", "canon"),
         ("doc-n", "a note", "notes"),
-        ("doc-u", "mystery", "canon"),      # unknown -> default strategy
+        ("doc-u", "mystery", "canon"),  # unknown -> default strategy
         ("doc-none", "untagged", "canon"),  # absent -> default strategy
     ]
 

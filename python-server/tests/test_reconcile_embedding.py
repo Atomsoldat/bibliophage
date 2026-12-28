@@ -15,7 +15,9 @@ from bibliophage_server.embeddings.service import EmbeddingServiceImplementation
 
 
 @pytest.mark.integration
-async def test_reconcile_skips_unchanged_boundaries(embedded_document, embedding_client):
+async def test_reconcile_skips_unchanged_boundaries(
+    embedded_document, embedding_client
+):
     """Sending the same boundaries back should skip all chunks (nothing to embed or delete)."""
     document, first_embed = embedded_document
     original_chunk_count = first_embed.embedding_status.total_chunks
@@ -187,7 +189,11 @@ def test_diff_orphan_deleted():
 @pytest.mark.unit
 def test_diff_new_boundary_added():
     """A desired boundary with no match in current is new (embed it)."""
-    desired = [_make_boundary(0, 100), _make_boundary(100, 200), _make_boundary(200, 300)]
+    desired = [
+        _make_boundary(0, 100),
+        _make_boundary(100, 200),
+        _make_boundary(200, 300),
+    ]
     current = [_make_db_row("a", 0, 100), _make_db_row("b", 100, 200)]
 
     diff = EmbeddingServiceImplementation._diff_boundaries(desired, current)
@@ -202,14 +208,18 @@ def test_diff_empty_current():
     """No existing chunks means everything is new."""
     desired = [_make_boundary(0, 100), _make_boundary(100, 200)]
 
-    diff = EmbeddingServiceImplementation._diff_boundaries(desired, boundaries_current=[])
+    diff = EmbeddingServiceImplementation._diff_boundaries(
+        desired, boundaries_current=[]
+    )
 
     assert len(diff.to_embed) == 2
     assert diff.to_delete == []
 
 
 @pytest.mark.integration
-async def test_full_embed_without_boundaries_still_works(test_document, embedding_client):
+async def test_full_embed_without_boundaries_still_works(
+    test_document, embedding_client
+):
     """Embedding without desired_boundaries should still work (full embed path)."""
     emb_request = emb_api.EmbedDocumentRequest()
     emb_request.document_id = test_document.id

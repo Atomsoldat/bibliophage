@@ -53,13 +53,15 @@ def test_dict_to_proto_file_size_only():
 
 @pytest.mark.unit
 def test_dict_to_proto_pdf_full():
-    proto = metadata_dict_to_proto({
-        "pdf": {
-            "loading_batch_count": 4,
-            "vector_chunk_count": 200,
-            "page_count": 320,
-        },
-    })
+    proto = metadata_dict_to_proto(
+        {
+            "pdf": {
+                "loading_batch_count": 4,
+                "vector_chunk_count": 200,
+                "page_count": 320,
+            },
+        }
+    )
 
     assert proto.HasField("pdf")
     assert proto.pdf.loading_batch_count == 4
@@ -93,11 +95,13 @@ def test_proto_to_dict_default_metadata():
 @pytest.mark.unit
 def test_proto_to_dict_with_pdf():
     proto = document_api.Metadata(file_size=500)
-    proto.pdf.CopyFrom(document_api.PdfData(
-        loading_batch_count=2,
-        vector_chunk_count=50,
-        page_count=120,
-    ))
+    proto.pdf.CopyFrom(
+        document_api.PdfData(
+            loading_batch_count=2,
+            vector_chunk_count=50,
+            page_count=120,
+        )
+    )
 
     d = metadata_proto_to_dict(proto)
 
@@ -209,10 +213,16 @@ def test_row_to_proto_document_list_item_uses_content_snippet():
 
 @pytest.mark.unit
 def test_row_to_proto_document_with_metadata_populates_proto_metadata():
-    row = _make_row(metadata={
-        "file_size": 1024,
-        "pdf": {"loading_batch_count": 2, "vector_chunk_count": 50, "page_count": 100},
-    })
+    row = _make_row(
+        metadata={
+            "file_size": 1024,
+            "pdf": {
+                "loading_batch_count": 2,
+                "vector_chunk_count": 50,
+                "page_count": 100,
+            },
+        }
+    )
 
     proto = row_to_proto_document(row)
 
@@ -244,10 +254,12 @@ def test_row_to_proto_document_timestamps_match_row_values():
 
 @pytest.mark.unit
 def test_row_to_proto_document_tags_populated():
-    row = _make_row(tags=[
-        {"name": "edition", "values": ["5e", "2024"]},
-        {"name": "genre", "values": ["fantasy"]},
-    ])
+    row = _make_row(
+        tags=[
+            {"name": "edition", "values": ["5e", "2024"]},
+            {"name": "genre", "values": ["fantasy"]},
+        ]
+    )
 
     proto = row_to_proto_document(row)
 

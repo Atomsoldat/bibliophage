@@ -51,9 +51,9 @@ class XbergPipeline:
     ):
         # set up some stuff
         pass
-    _config = ExtractionConfig(
-        output_format = "Markdown",
 
+    _config = ExtractionConfig(
+        output_format="Markdown",
     )
 
     async def process_pdf(
@@ -90,14 +90,14 @@ class XbergPipeline:
                 mime_type="application/pdf",
                 filename=pdf_name,
                 # i feel like we should not need this, lets see how that goes
-                #uri=pdf_name,
+                # uri=pdf_name,
             ),
             config=self._config,
         )
 
-       # this is obviously very naive
-       # TODO: figure out whether we can keep returning the values we currently return as bogus numbers
-       # otherwise, get rid of em
+        # this is obviously very naive
+        # TODO: figure out whether we can keep returning the values we currently return as bogus numbers
+        # otherwise, get rid of em
         return PdfProcessingResult(
             content=xberg_result.results[0].content,
             total_pages=0,
