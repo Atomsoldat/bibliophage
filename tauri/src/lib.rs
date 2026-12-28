@@ -404,6 +404,69 @@ pub fn run() {
             }
             // END hindsight SIDECAR
 
+            // BEGIN python-server (dev)
+            // in dev mode, tauri starts the python-server the
+            // same way `just dev` does; we expect uv to be present on a dev machine;
+            // cwd is set to the python-server directory, so that it looks the same 
+            // 
+            // The directory is compiled into the dev build in this case which makes figuring
+            // out where what is easier; CARGO_MANIFEST_DIR is this crate (`tauri/`), so the
+            // sibling python-server sits at `../python-server`. Same trick
+            // download.rs uses for the cache dir, so we don't need a config key
+            // for a path the repo layout already guarantees (during development)
+            //
+            // TODO: how do we do this in prod?
+            // TODO: readiness wait, clean shutdown of granian process tree on exit
+            if cfg.dev.mode {
+                // tauri/ -> ../python-server (compile-time; dev layout only)
+                let python_server_dir =
+                    std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../python-server"));
+
+                println!(
+                    "[python-server] dev mode: starting via uv in {}",
+                    python_server_dir.display()
+                );
+
+                let (mut receiver_pyserver, _child_pyserver) = app
+                    .shell()
+                    .command("uv")
+                    .current_dir(python_server_dir)
+                    .args([
+                        "run",
+                        "--extra",
+                        "dev",
+                        "python",
+                        "-m",
+                        "granian",
+                        "--interface",
+                        "asgi",
+                        "--reload",
+                        "bibliophage_server.server:api_server",
+                    ])
+                    .spawn()
+                    .expect("Failed to start python-server (uv run granian) in dev mode");
+
+                // Forward the python-server's stdout/stderr to ours.
+                tauri::async_runtime::spawn(async move {
+                    while let Some(event) = receiver_pyserver.recv().await {
+                        match event {
+                            CommandEvent::Stdout(bytes) => {
+                                print!("[python-server] {}", String::from_utf8_lossy(&bytes));
+                            }
+                            CommandEvent::Stderr(bytes) => {
+                                eprint!("[python-server] {}", String::from_utf8_lossy(&bytes));
+                            }
+                            _ => {}
+                        }
+                    }
+                });
+            } else {
+                println!(
+                    "[python-server] dev mode off; TODO: figure out how to start and bundle our python-server (:"
+                );
+            }
+            // END python-server (dev)
+
             Ok(())
         })
         .plugin(tauri_plugin_shell::init())
