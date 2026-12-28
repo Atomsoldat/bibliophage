@@ -27,7 +27,7 @@ from pgvector.psycopg import register_vector_async
 from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Json, Jsonb
-from psycopg_pool import AsyncConnectionPool
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 
 from bibliophage_server.config import get_settings
 
@@ -81,6 +81,11 @@ class BibliophageDatabase:
         self._max_size = max_size
         self._pool: AsyncConnectionPool | None = None
 
+    # The server is useless without the DB, so block until the pool fills, but give
+    # up after this long if the DB never comes up (e.g. server started before pg0).
+    _CONNECT_TIMEOUT = 10.0
+
+
     #### pool lifecycle ##########################
 
     async def ensure_initialised(self) -> None:
@@ -98,10 +103,10 @@ class BibliophageDatabase:
                 kwargs={"autocommit": True},
             )
             await self._pool.open()
-            await self._pool.wait()
+            await self._pool.wait(timeout=self._CONNECT_TIMEOUT)
             logger.info("PostgreSQL connection pool initialised")
         except Exception as e:
-            logger.error(f"Failed to initialise PostgreSQL pool: {e}")
+            logger.exception(f"Failed to initialise PostgreSQL pool")
             self._pool = None
             raise
 
