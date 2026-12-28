@@ -35,7 +35,8 @@
       "./sidecars/bin/pg0"
     ],
     "resources": {
-      "sidecars/bin/llama.cpp": "llama.cpp"
+      "sidecars/bin/llama.cpp": "llama.cpp",
+      "sidecars/bin/hindsight-venv": "hindsight"
     }
   }
 }

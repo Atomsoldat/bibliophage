@@ -41,3 +41,58 @@ cache_dir = "../tauri/sidecars/cache"
 # model id the Python client sends in the OpenAI "model" field to
 # /v1/embeddings; must match the served GGUF id
 model_name = "bge-large-en-v1.5-q8_0"
+
+[hindsight]
+# Hindsight retrieval sidecar. Disabled by default: with enabled=false the
+# python-server never contacts it and behaves exactly as before (degrade-safe).
+# Flip to true once the hindsight-api process is provisioned and launched.
+enabled = true
+# Config-addressed only — the python-server never discovers this endpoint.
+host = "127.0.0.1"
+# hindsight-api's own default port is 8888; the shell passes --port explicitly
+# so the python-server's configured endpoint always matches what it binds.
+port = 8888
+# Hindsight bank the python-server mirrors documents into.
+bank_id = "bibliophage"
+# HINDSIGHT_API_DATABASE_URL handed to the sidecar at launch. A pg0://<name>
+# marker points it at a dedicated database on the shared pg0 instance rather
+# than embedding its own Postgres.
+database_url = "pg0://hindsight"
+# Per-document-type retain strategies. A document is mirrored under the strategy
+# its `document_type` tag maps to, so one bank holds both kinds without mixing
+# treatment. Defaults (no config needed):
+#   strategy "canon" = verbatim extraction, observations OFF  -> exact rules
+#       text kept + entity/temporal tagging, but the LLM forms NO interpretive
+#       observations over your rules.
+#   strategy "notes" = concise extraction, observations ON    -> campaign notes
+#       are distilled and the observation/consolidation layer synthesizes +
+#       evolves higher-level notes about them.
+#   document_type "rules" -> canon ; "campaign_notes" -> notes ; anything
+#       else / untagged -> the default strategy ("canon", conservative).
+# These modes call the LLM (wired to llama-server by the shell). Override the
+# maps here only if you want different names/behavior, e.g.:
+# default_strategy = "canon"
+# [hindsight.document_type_strategies]
+# rules = "canon"
+# campaign_notes = "notes"
+# [hindsight.strategies.canon]
+# extraction_mode = "verbatim"
+# enable_observations = false
+# [hindsight.strategies.notes]
+# extraction_mode = "concise"
+# enable_observations = true
+# When true the chat path retrieves via Hindsight recall; when false the
+# existing pgvector search_similar stays the retrieval source (default-safe).
+chat_retrieval = false
+# Optional external reranker (power-user override). Left unset, Hindsight uses
+# its built-in LOCAL ONNX reranker (offline, no API key) that the Tauri shell
+# provisions — the default-safe, normie-friendly path. To offload reranking to
+# an external service, set reranker_provider to one Hindsight supports
+# ("cohere", "openrouter", "litellm", "tei", ...) and fill the matching knobs;
+# the Tauri shell forwards them to the sidecar as HINDSIGHT_API_RERANKER_* env.
+# NOTE: external reranking needs network + (usually) an API key and sends query
+# + candidate text to that provider — it trades the offline guarantee for it.
+# reranker_provider = ""
+# reranker_model = ""
+# reranker_api_base = ""
+# reranker_api_key = ""

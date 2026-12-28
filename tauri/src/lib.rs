@@ -29,6 +29,66 @@ async fn wait_until_ready(conn_str: &str, attempts: u32, interval: Duration) -> 
     false
 }
 
+// Translate the generic [hindsight] reranker knobs into the provider specific
+// env vars hindsight-api reads. When no provider is configured (the common
+// case) we still pin provider=onnx: hindsight's OWN default is "local"
+// (sentence-transformers + torch), which we deliberately did not install, so
+// leaving it unset makes hindsight fail at startup. "onnx" uses the same
+// hs-rerank-1 model via onnxruntime (the local-onnx extra we provision) — our
+// offline, torch-free default.
+//
+// hindsight has no single generic RERANKER_API_KEY/MODEL/API_BASE — each
+// provider reads its own (HINDSIGHT_API_RERANKER_COHERE_API_KEY, ...)
+// So we switch on the provider name and emit the
+// right names. tei is special: it is URL-only (no key/model), and its base goes
+// into RERANKER_TEI_URL. Only non-empty fields are forwarded, so an unused knob
+// never overrides a provider default.
+fn build_reranker_env(hs: &config::HindsightConfig) -> Vec<(String, String)> {
+    let provider = hs.reranker_provider.trim();
+    if provider.is_empty() {
+        // No external override: use our provisioned local onnx reranker.
+        return vec![(
+            "HINDSIGHT_API_RERANKER_PROVIDER".to_string(),
+            "onnx".to_string(),
+        )];
+    }
+
+    let mut env: Vec<(String, String)> = vec![(
+        "HINDSIGHT_API_RERANKER_PROVIDER".to_string(),
+        provider.to_string(),
+    )];
+
+    // Uppercased provider segment used in the env var names, e.g. "cohere" ->
+    // HINDSIGHT_API_RERANKER_COHERE_*. tei/litellm/etc follow the same shape.
+    let seg = provider.to_uppercase();
+
+    // Helper: push "HINDSIGHT_API_RERANKER_<SEG>_<SUFFIX>" = value, if non-empty.
+    let mut push = |suffix: &str, value: &str| {
+        if !value.is_empty() {
+            env.push((
+                format!("HINDSIGHT_API_RERANKER_{seg}_{suffix}"),
+                value.to_string(),
+            ));
+        }
+    };
+
+    if provider == "tei" {
+        // tei takes only a URL; map api_base -> TEI_URL, ignore model/key.
+        push("URL", &hs.reranker_api_base);
+    } else {
+        // cohere/openrouter use *_BASE_URL; litellm uses *_API_BASE. Emit both
+        // names from the single api_base knob — hindsight reads only the one
+        // its chosen provider defines and ignores the other (unknown env is
+        // harmless), so we don't need to special-case every provider here.
+        push("BASE_URL", &hs.reranker_api_base);
+        push("API_BASE", &hs.reranker_api_base);
+        push("API_KEY", &hs.reranker_api_key);
+        push("MODEL", &hs.reranker_model);
+    }
+
+    env
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let cfg = config::load().expect("failed to load bibliophage.toml");
@@ -213,6 +273,106 @@ pub fn run() {
                 println!("[postgres] pgvector extension ready");
             });
             // END pg0 SIDECAR
+
+            // BEGIN hindsight SIDECAR
+            // hindsight-api is a python console-script living in its own venv
+            //
+            // Gated on [hindsight].enabled: when false we never start it and
+            // the python-server falls back to its own pgvector search. pg0 is
+            // started above first, because hindsight connects to it.
+            //
+            // Embeddings reuse our llama-server over its openai-compatible
+            // /v1/embeddings, so hindsight pulls no model of its own; the
+            // reranker is a local onnx model inside the venv unless
+            // [hindsight].reranker_provider is set, in which case we forward
+            // the matching HINDSIGHT_API_RERANKER_* env for an external one.
+            //
+            // TODO: robustify (readiness wait, reuse, clean shutdown)
+            if cfg.hindsight.enabled {
+                let hs_port = cfg.hindsight.port.to_string();
+                let hs_db_url = cfg.hindsight.database_url.clone();
+                // Embeddings endpoint = our own llama-server's /v1.
+                let hs_embeddings_base =
+                    format!("http://{}:{}/v1", cfg.inference.host, cfg.inference.port);
+                let hs_embeddings_model = cfg.embedding.model_name.clone();
+                // Hindsight's LLM (used by verbatim/concise extraction + the
+                // observation/consolidation layer) points at the same
+                // llama-server, via its chat model. Provider "lmstudio" is an
+                // openai-compatible HTTP client that needs no API key (it is in
+                // hindsight's _PROVIDERS_WITHOUT_API_KEY) and honors an explicit
+                // LLM_BASE_URL override, so it stays fully offline/keyless.
+                let hs_llm_base =
+                    format!("http://{}:{}/v1", cfg.inference.host, cfg.inference.port);
+                let hs_llm_model = cfg.inference.model_name.clone();
+
+                // Optional external reranker. Empty provider => leave this empty
+                // and hindsight uses its built-in local onnx reranker. When a
+                // provider is set we translate the generic bibliophage knobs
+                // into the provider-SPECIFIC env hindsight expects (there is no
+                // single generic RERANKER_API_KEY/MODEL/BASE — each provider has
+                // its own, verified against hindsight's config.py). tei is the
+                // odd one out: it takes only a URL (its "api_base").
+                let reranker_env: Vec<(String, String)> =
+                    build_reranker_env(&cfg.hindsight);
+
+                // The hindsight-api console-script in the provisioned venv.
+                // The venv is bundled under the "hindsight" resource dir, so the
+                // console-script sits at hindsight/bin/hindsight-api.
+                let hindsight_api = app.path().resolve(
+                    "hindsight/bin/hindsight-api",
+                    tauri::path::BaseDirectory::Resource,
+                )?;
+
+                let (mut receiver_hindsight, mut _child_hindsight) = app
+                    .shell()
+                    .command(hindsight_api)
+                    .arg("--port")
+                    .arg(&hs_port)
+                    // hindsight reads the rest from env (its documented config
+                    // surface), the same way it does inside its docker image.
+                    .env("HINDSIGHT_API_DATABASE_URL", &hs_db_url)
+                    // LLM = our llama-server. Per-document-type retain
+                    // strategies (verbatim for canon, concise for notes) and
+                    // the observation/consolidation layer all call an LLM;
+                    // "lmstudio" is a keyless openai-compatible client whose
+                    // base URL we override to point at llama-server.
+                    .env("HINDSIGHT_API_LLM_PROVIDER", "lmstudio")
+                    .env("HINDSIGHT_API_LLM_BASE_URL", &hs_llm_base)
+                    .env("HINDSIGHT_API_LLM_MODEL", &hs_llm_model)
+                    // openai-compatible embeddings pointed at llama-server.
+                    .env("HINDSIGHT_API_EMBEDDINGS_PROVIDER", "openai-compatible")
+                    .env("HINDSIGHT_API_EMBEDDINGS_OPENAI_API_BASE", &hs_embeddings_base)
+                    .env("HINDSIGHT_API_EMBEDDINGS_OPENAI_MODEL", &hs_embeddings_model)
+                    // reranker_env is empty unless an external provider is
+                    // configured, so the default build passes nothing extra.
+                    .envs(reranker_env)
+                    // llama-server needs no key; send a throwaway so the openai
+                    // client in hindsight does not refuse to construct.
+                    .env("HINDSIGHT_API_EMBEDDINGS_OPENAI_API_KEY", "not-needed")
+                    .spawn()
+                    .expect("Failed to start hindsight-api sidecar");
+
+                // Forward hindsight's stdout/stderr to ours
+                tauri::async_runtime::spawn(async move {
+                    while let Some(event) = receiver_hindsight.recv().await {
+                        match event {
+                            CommandEvent::Stdout(bytes) => {
+                                print!("[hindsight] {}", String::from_utf8_lossy(&bytes));
+                            }
+                            CommandEvent::Stderr(bytes) => {
+                                eprint!("[hindsight] {}", String::from_utf8_lossy(&bytes));
+                            }
+                            _ => {}
+                        }
+                    }
+                });
+            } else {
+                println!(
+                    "[hindsight] [hindsight].enabled=false; not starting the \
+                     retrieval sidecar (python-server uses pgvector search)"
+                );
+            }
+            // END hindsight SIDECAR
 
             Ok(())
         })

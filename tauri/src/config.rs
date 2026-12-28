@@ -39,6 +39,10 @@ pub struct InferenceConfig {
     pub host: String,
     pub port: u16,
     pub models_dir: String,
+    // The chat-model id llama-server serves; forwarded to Hindsight as its LLM
+    // model when hindsight's LLM is enabled; this id is
+    // authoritative and must match what llama-server serves.
+    pub model_name: String,
 }
 
 // Deserialised for completeness / schema validation, but the embedding
@@ -51,12 +55,64 @@ pub struct EmbeddingConfig {
     pub model_name: String,
 }
 
+// Hindsight retrieval sidecar. Uses the llm provided by llama.cpp  
+// `#[serde(default)]` on the struct
+// field in BibliophageConfig keeps an absent [hindsight] section from breaking
+// the existing config shape.
+#[derive(Debug, Deserialize, Clone)]
+pub struct HindsightConfig {
+    pub enabled: bool,
+    // we don't do anything with host atm, but we will want to manage all python
+    // code from tauri eventually
+    #[allow(dead_code)]
+    pub host: String,
+    pub port: u16,
+    // HINDSIGHT_API_DATABASE_URL handed to the sidecar (a pg0://<name> marker
+    // or a libpq URL) — points it at a dedicated db on the shared pg0.
+    pub database_url: String,
+    // bank_id / extraction_mode / chat_retrieval are the Python client's
+    // concern; the shell only needs them to exist in the schema, not to read
+    // them, hence no fields here (serde ignores unknown keys by default).
+    //
+    // Optional external reranker override. Empty provider (the default) =
+    // leave Hindsight on its built-in local ONNX reranker; a non-empty provider
+    // makes the shell forward these as HINDSIGHT_API_RERANKER_* env at launch.
+    // #[serde(default)] so an absent key is "" rather than a parse error.
+    #[serde(default)]
+    pub reranker_provider: String,
+    #[serde(default)]
+    pub reranker_model: String,
+    #[serde(default)]
+    pub reranker_api_base: String,
+    #[serde(default)]
+    pub reranker_api_key: String,
+}
+
+impl Default for HindsightConfig {
+    // Mirrors the Python HindsightConfig defaults so an absent [hindsight]
+    // section yields a disabled, safe sidecar config.
+    fn default() -> Self {
+        HindsightConfig {
+            enabled: false,
+            host: "127.0.0.1".to_string(),
+            port: 8888,
+            database_url: "pg0://hindsight".to_string(),
+            reranker_provider: String::new(),
+            reranker_model: String::new(),
+            reranker_api_base: String::new(),
+            reranker_api_key: String::new(),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, Clone)]
 pub struct BibliophageConfig {
     pub database: DatabaseConfig,
     pub inference: InferenceConfig,
     #[allow(dead_code)]
     pub embedding: EmbeddingConfig,
+    #[serde(default)]
+    pub hindsight: HindsightConfig,
 }
 
 /// Try to discover the config file in several default locations, in order:
