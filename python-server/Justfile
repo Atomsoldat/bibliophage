@@ -27,6 +27,7 @@ types:
     uv run --extra dev ty check
 
 deps:
+    uv sync --dry-run --upgrade
     uv run --extra dev deptry .
 
 ded:
@@ -39,7 +40,7 @@ coverage-report:
     uv run --extra dev coverage report
 
 api:
-    uv run python -m grpc_tools.protoc \
+    uv run --extra dev python -m grpc_tools.protoc \
         --proto_path=../api \
         --connect-python_out=./src \
         --python_out=./src \

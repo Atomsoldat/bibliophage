@@ -13,9 +13,6 @@ dependencies = [
     "langchain>=0.3.27,<0.4",
     "langchain-core",
     "pypdf>=6.6.0,<7",
-    "grpcio>=1.73.1,<2",
-    "grpcio-tools>=1.73.1,<2",
-    "grpcio-reflection>=1.45.0,<2",
     # protobuf runtime: the generated *_pb2 stubs import google.protobuf
     # directly, so we declare it rather than leaning on grpcio-tools to pull
     # it in transitively.
@@ -25,7 +22,6 @@ dependencies = [
     "pydantic-settings>=2.12.0,<3",
     "platformdirs>=4,<5",
     "python-dotenv>=1.2.1,<2",
-    "pymongo>=4.16.0,<5",
     "psutil>=7.2.1,<8",
     "pgvector>=0.3.5,<0.4",
     "psycopg>=3.2.10,<4",
@@ -46,6 +42,9 @@ dependencies = [
 [project.optional-dependencies]
 # Dev/lint tools as a separate optional group
 dev = [
+    "grpcio>=1.73.1,<2",
+    "grpcio-tools>=1.73.1,<2",
+    "grpcio-reflection>=1.45.0,<2",
     "ruff>=0.14.13,<0.15",
     "ty>=0.0.13,<0.0.14",
     "deptry>=0.24.0,<0.25",
