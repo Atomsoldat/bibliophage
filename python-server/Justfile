@@ -3,25 +3,17 @@ export PYTHONPYCACHEPREFIX := justfile_directory() + "/.pycache"
 
 # i am tired of ML dependency wrangling, man
 # we use this variable to try and figure out what the environment supports
-backend := shell('if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then \
-        echo cuda; \
-    elif command -v rocminfo >/dev/null && rocminfo >/dev/null 2>&1; then \
-        echo rocm; \
-    else \
-        echo cpu; \
-    fi
-    ')
 
 # install dependencies
 # use the automatically determined backend to tell uv which extra dependencies are needed
 sync:
-    uv sync --extra {{backend}} --extra dev
+    uv sync  --extra dev
 
 dev:
-    uv run --extra {{backend}} python -m uvicorn --reload bibliophage_server.server:api_server
+    uv run python -m uvicorn --reload bibliophage_server.server:api_server
 
 test *args:
-    uv run --extra {{backend}} --extra dev pytest tests {{args}}
+    uv run --extra dev pytest tests {{args}}
 
 lint: linter types deps ded
 
@@ -40,7 +32,7 @@ ded:
     uv run --extra dev vulture . --exclude bibliophage,.venv,__pycache__,__pytest_cache,.ruff_cache
 
 coverage:
-    uv run --extra {{backend}} --extra dev coverage run -m pytest
+    uv run --extra dev coverage run -m pytest
 
 coverage-report:
     uv run --extra dev coverage report

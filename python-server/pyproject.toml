@@ -37,16 +37,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# You *can* pass these extra dependencies as arguments
-# or you can let the justfile handle  the detection and run `just sync`
-# Install exactly one of these:
-#   uv sync --extra cpu      (default, works everywhere)
-#   uv sync --extra cuda      (NVIDIA, requires CUDA 12.x drivers)
-#   uv sync --extra rocm     (AMD, requires ROCm 6.3 drivers)
-cpu  = ["torch>=2.9.1,<3", "torchvision>=0.24,<1"]
-cuda  = ["torch>=2.9.1,<3", "torchvision>=0.24,<1"]
-rocm = ["torch>=2.9.1,<3", "torchvision>=0.24,<1", "pytorch-triton-rocm>=3.5.1,<4"]
-
 # Dev/lint tools as a separate optional group
 dev = [
     "ruff>=0.14.13,<0.15",
@@ -72,58 +62,6 @@ build-backend = "hatchling.build"
 only-include = ["src"]
 sources = ["src"]
 
-# ── uv: torch variant indexes ────────────────────────────────────────────
-# explicit=true means the index is only consulted for packages that name it
-# in [tool.uv.sources], so it won't accidentally pull other packages from
-# PyTorch's index.
-#
-# conflicts: the cpu/cuda/rocm extras are mutually exclusive. Without this,
-# uv tries to unify all extras in one lockfile solve and sees torch needing
-# three different indexes simultaneously, which it rejects as a conflict.
-[tool.uv]
-# basically: pick one, you can't pick more than one
-conflicts = [
-    [
-        { extra = "cpu" },
-        { extra = "cuda" },
-        { extra = "rocm" },
-    ],
-]
-
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
-
-[[tool.uv.index]]
-name = "pytorch-cu126"
-url = "https://download.pytorch.org/whl/cu126"
-explicit = true
-
-# ROCm version must match host drivers.
-# Check supported versions at: https://pytorch.org/get-started/locally/
-[[tool.uv.index]]
-name = "pytorch-rocm63"
-url = "https://download.pytorch.org/whl/rocm6.3"
-explicit = true
-
-[tool.uv.sources]
-torch = [
-    { index = "pytorch-cpu",   extra = "cpu" },
-    { index = "pytorch-cu126", extra = "cuda" },
-    { index = "pytorch-rocm63", extra = "rocm" },
-]
-# torchvision must follow the same variant routing as torch — the PyPI wheel
-# is built against the CUDA torch ABI and breaks at import time when paired
-# with a +cpu / +rocm torch (RuntimeError: operator torchvision::nms does not exist).
-torchvision = [
-    { index = "pytorch-cpu",    extra = "cpu" },
-    { index = "pytorch-cu126",  extra = "cuda" },
-    { index = "pytorch-rocm63", extra = "rocm" },
-]
-# Transitive dep of torch+rocm — must be sourced from the ROCm index
-# because the explicit flag prevents uv from finding it automatically.
-pytorch-triton-rocm = { index = "pytorch-rocm63", extra = "rocm" }
 
 # ── pytest ────────────────────────────────────────────────────────────────
 
