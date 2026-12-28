@@ -21,7 +21,6 @@ dependencies = [
     "pgvector>=0.3.5,<0.4",
     "psycopg>=3.2.10,<4",
     "connect-python>=0.7.1,<0.8",
-    "docling>=2.158.0,<2.159",
     "pymupdf>=1.26.1,<2",
     "xberg>=1.5.5",
     # Hindsight retrieval-sidecar HTTP client
