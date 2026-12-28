@@ -13,6 +13,13 @@ struct Cli {
     /// Path to bibliophage.toml.
     #[arg(long)]
     config: Option<PathBuf>,
+
+    /// Launch in dev mode: child applications that offer development
+    /// conveniences (e.g. the python-server's live-reload) are started with
+    /// those enabled. Presence of the flag forces dev mode on; it never forces
+    /// it off, so it only ever raises the setting resolved from env/TOML.
+    #[arg(long = "dev")]
+    dev: bool,
 }
 
 // the derive keyword makes the rust compiler generate boilerplate for these structs
@@ -113,6 +120,24 @@ pub struct BibliophageConfig {
     pub embedding: EmbeddingConfig,
     #[serde(default)]
     pub hindsight: HindsightConfig,
+    #[serde(default)]
+    pub dev: DevConfig,
+}
+
+// Development-mode switch. When `mode` is true, child applications that offer
+// development conveniences are launched with them enabled (e.g. the
+// python-server sidecar gets granian's --reload). Resolution precedence is
+// handled in `load()`: --dev flag > env > [dev] in TOML > default false.
+#[derive(Debug, Deserialize, Clone)]
+pub struct DevConfig {
+    #[serde(default)]
+    pub mode: bool,
+}
+
+impl Default for DevConfig {
+    fn default() -> Self {
+        DevConfig { mode: false }
+    }
 }
 
 /// Try to discover the config file in several default locations, in order:
@@ -191,9 +216,8 @@ fn discover(start: &Path) -> Option<PathBuf> {
 }
 
 /// Resolve the config file path: CLI `--config`, then env, then discovery.
-fn resolve_config_path() -> Option<PathBuf> {
-    let cli = Cli::parse();
-    if let Some(p) = cli.config {
+fn resolve_config_path(cli_config: Option<PathBuf>) -> Option<PathBuf> {
+    if let Some(p) = cli_config {
         return Some(p);
     }
     if let Ok(env_val) = std::env::var("BIBLIOPHAGE_CONFIG") {
@@ -207,7 +231,11 @@ fn resolve_config_path() -> Option<PathBuf> {
 
 // Load the configuration.
 pub fn load() -> Result<BibliophageConfig> {
-    let path = resolve_config_path()
+    // Parse argv once; we need both --config (for path resolution) and --dev
+    // (the dev-mode override applied after deserialization).
+    let cli = Cli::parse();
+
+    let path = resolve_config_path(cli.config)
         .context("could not locate bibliophage.toml (pass --config or set BIBLIOPHAGE_CONFIG)")?;
     let path = path
         .canonicalize()
@@ -223,9 +251,16 @@ pub fn load() -> Result<BibliophageConfig> {
         .build()
         .context("failed to read bibliophage.toml")?;
 
-    let cfg: BibliophageConfig = settings
+    let mut cfg: BibliophageConfig = settings
         .try_deserialize()
         .context("bibliophage.toml is missing required fields or has the wrong shape")?;
+
+    // Dev-mode precedence: the --dev flag only ever raises the setting (it
+    // forces dev on but never off), so it wins over whatever env/TOML
+    // resolved into cfg.dev.mode above. Absent flag leaves that value intact.
+    if cli.dev {
+        cfg.dev.mode = true;
+    }
 
     Ok(cfg)
 }

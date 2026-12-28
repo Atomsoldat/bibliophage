@@ -84,15 +84,20 @@ database_url = "pg0://hindsight"
 # When true the chat path retrieves via Hindsight recall; when false the
 # existing pgvector search_similar stays the retrieval source (default-safe).
 chat_retrieval = false
-# Optional external reranker (power-user override). Left unset, Hindsight uses
+# Optional external reranker.  Left unset, Hindsight uses
 # its built-in LOCAL ONNX reranker (offline, no API key) that the Tauri shell
-# provisions — the default-safe, normie-friendly path. To offload reranking to
+# provisions, which is the default, normie-friendly path. To offload reranking to
 # an external service, set reranker_provider to one Hindsight supports
 # ("cohere", "openrouter", "litellm", "tei", ...) and fill the matching knobs;
 # the Tauri shell forwards them to the sidecar as HINDSIGHT_API_RERANKER_* env.
-# NOTE: external reranking needs network + (usually) an API key and sends query
-# + candidate text to that provider — it trades the offline guarantee for it.
 # reranker_provider = ""
 # reranker_model = ""
 # reranker_api_base = ""
 # reranker_api_key = ""
+
+[dev]
+# Development mode. When true, child applications the Tauri shell launches are
+# started with their development conveniences enabled (e.g. the python-server
+# gets granian's --reload for live code reloading). Defaults to false; the
+# `--dev` CLI flag forces it on regardless of this setting
+mode = true

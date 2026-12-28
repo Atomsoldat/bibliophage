@@ -93,6 +93,13 @@ fn build_reranker_env(hs: &config::HindsightConfig) -> Vec<(String, String)> {
 pub fn run() {
     let cfg = config::load().expect("failed to load bibliophage.toml");
 
+    // Dev mode gates development conveniences in child apps (e.g. passing
+    // granian's --reload to the python-server sidecar). Resolved from
+    // --dev / env / [dev].mode in config::load()
+    if cfg.dev.mode {
+        println!("[config] dev mode ENABLED (child apps get dev conveniences)");
+    }
+
     // pg0 instance name the exit handler passes to `pg0 stop`. Cloned out of
     // cfg here because the RunEvent closure can't borrow cfg.
     let pg0_instance = cfg.database.name.clone();
