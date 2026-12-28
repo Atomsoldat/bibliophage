@@ -38,6 +38,9 @@ dependencies = [
     "xberg>=1.5.5",
     # Hindsight retrieval-sidecar HTTP client
     "hindsight-client==1.4.1",
+    "pydantic>=2.13.4",
+    "psycopg-pool>=3.3.4",
+    "starlette>=0.52.1",
 ]
 
 [project.optional-dependencies]
