@@ -7,30 +7,22 @@ authors = [
 ]
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "langchain-postgres>=0.0.15,<0.0.16",
-    "langchain-community>=0.3.31,<0.4",
     "langchain-openai>=0.3,<0.4",
     "langchain>=0.3.27,<0.4",
     "langchain-core",
-    "pypdf>=6.6.0,<7",
     # protobuf runtime: the generated *_pb2 stubs import google.protobuf
     # directly, so we declare it rather than leaning on grpcio-tools to pull
     # it in transitively.
     "protobuf>=6.33,<7",
     "fastapi>=0.128.0,<0.129",
-    "uvicorn>=0.40.0,<0.41",
     "pydantic-settings>=2.12.0,<3",
     "platformdirs>=4,<5",
-    "python-dotenv>=1.2.1,<2",
     "psutil>=7.2.1,<8",
     "pgvector>=0.3.5,<0.4",
     "psycopg>=3.2.10,<4",
     "connect-python>=0.7.1,<0.8",
-    "protoc-gen-connect-python>=0.7.1,<0.8",
     "docling>=2.158.0,<2.159",
     "pymupdf>=1.26.1,<2",
-    "datasets>=2.16.0",
-    # torch is required but comes from a variant extra below (cpu/cuda/rocm)
     "xberg>=1.5.5",
     # Hindsight retrieval-sidecar HTTP client
     "hindsight-client==1.4.1",
@@ -45,6 +37,7 @@ dev = [
     "grpcio>=1.73.1,<2",
     "grpcio-tools>=1.73.1,<2",
     "grpcio-reflection>=1.45.0,<2",
+    "protoc-gen-connect-python>=0.7.1,<0.8",
     "ruff>=0.14.13,<0.15",
     "ty>=0.0.13,<0.0.14",
     "deptry>=0.24.0,<0.25",
@@ -52,6 +45,8 @@ dev = [
     "pytest>=9.0.2,<10",
     "pytest-asyncio>=1.3.0,<2",
     "coverage>=7.13.1,<8",
+    "granian>=2.8.10",
+    "granian[reload]>=2.8.10",
 ]
 
 [build-system]
@@ -128,3 +123,6 @@ show_missing = true
 # third-party. this silences the DEP003 noise we otherwise would get
 [tool.deptry]
 known_first_party = ["bibliophage_server", "bibliophage"]
+# Treat the `dev` extra as development dependencies (lint/test/codegen tools
+# that are run as CLIs) so deptry stops flagging them DEP002.
+pep621_dev_dependency_groups = ["dev"]

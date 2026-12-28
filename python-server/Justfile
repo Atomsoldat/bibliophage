@@ -10,7 +10,7 @@ sync:
     uv sync  --extra dev
 
 dev:
-    uv run python -m uvicorn --reload bibliophage_server.server:api_server
+    uv run --extra dev python -m granian --interface asgi --reload bibliophage_server.server:api_server
 
 test *args:
     uv run --extra dev pytest tests {{args}}
