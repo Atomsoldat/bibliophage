@@ -30,6 +30,9 @@ deps:
     uv sync --dry-run --upgrade
     uv run --extra dev deptry .
 
+upgrade:
+    uv sync --upgrade
+
 ded:
     uv run --extra dev vulture . --exclude bibliophage,.venv,__pycache__,__pytest_cache,.ruff_cache
 
