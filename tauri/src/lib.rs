@@ -333,15 +333,23 @@ pub fn run() {
                     .env("HINDSIGHT_API_DATABASE_URL", &hs_db_url)
                     // LLM = our llama-server. Per-document-type retain
                     // strategies (verbatim for canon, concise for notes) and
-                    // the observation/consolidation layer all call an LLM;
-                    // "lmstudio" is a keyless openai-compatible client whose
-                    // base URL we override to point at llama-server.
-                    .env("HINDSIGHT_API_LLM_PROVIDER", "lmstudio")
+                    // the observation/consolidation layer all call an LLM.
+                    // Provider "openai" targets any OpenAI-wire endpoint when
+                    // given a custom BASE_URL; it needs an API key, so we send
+                    // a throwaway (llama-server ignores it) — same shape as the
+                    // embeddings wiring below.
+                    .env("HINDSIGHT_API_LLM_PROVIDER", "openai")
                     .env("HINDSIGHT_API_LLM_BASE_URL", &hs_llm_base)
                     .env("HINDSIGHT_API_LLM_MODEL", &hs_llm_model)
-                    // openai-compatible embeddings pointed at llama-server.
-                    .env("HINDSIGHT_API_EMBEDDINGS_PROVIDER", "openai-compatible")
-                    .env("HINDSIGHT_API_EMBEDDINGS_OPENAI_API_BASE", &hs_embeddings_base)
+                    .env("HINDSIGHT_API_LLM_API_KEY", "not-needed")
+                    // Embeddings via the "openai" provider pointed at
+                    // llama-server's /v1. (NB: the embeddings provider enum is
+                    // NOT the same as the LLM one — there is no
+                    // "openai-compatible" embeddings provider; "openai" with a
+                    // custom BASE_URL is how you target an OpenAI-style
+                    // /v1/embeddings endpoint)
+                    .env("HINDSIGHT_API_EMBEDDINGS_PROVIDER", "openai")
+                    .env("HINDSIGHT_API_EMBEDDINGS_OPENAI_BASE_URL", &hs_embeddings_base)
                     .env("HINDSIGHT_API_EMBEDDINGS_OPENAI_MODEL", &hs_embeddings_model)
                     // reranker_env is empty unless an external provider is
                     // configured, so the default build passes nothing extra.
