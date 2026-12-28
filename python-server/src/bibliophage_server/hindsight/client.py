@@ -16,7 +16,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from config import HindsightConfig
+from bibliophage_server.config import HindsightConfig
 
 logger = logging.getLogger(__name__)
 

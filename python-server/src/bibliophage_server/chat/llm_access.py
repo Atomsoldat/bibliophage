@@ -13,7 +13,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from config import get_settings
+from bibliophage_server.config import get_settings
 
 logger = logging.getLogger(__name__)
 

@@ -16,8 +16,8 @@ from datetime import UTC, datetime
 import pytest
 
 import bibliophage.v1alpha3.pdf_pb2 as pdf_api
-import ingestion.service as ingestion_service_module
-from ingestion.service import LoadingServiceImplementation
+import bibliophage_server.ingestion.service as ingestion_service_module
+from bibliophage_server.ingestion.service import LoadingServiceImplementation
 
 
 class _FakeDoclingPipeline:

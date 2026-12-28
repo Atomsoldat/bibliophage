@@ -2,11 +2,11 @@ import logging
 import traceback
 
 import bibliophage.v1alpha3.pdf_pb2 as pdf_api
-from config import get_settings
-from db.postgres_db import get_postgres_db
-from hindsight.mirror import HindsightMirror, document_type_from_tags
-from ingestion.xberg_pipeline import XbergPipeline
-from proto_converters import datetime_to_proto_ts
+from bibliophage_server.config import get_settings
+from bibliophage_server.db.postgres_db import get_postgres_db
+from bibliophage_server.hindsight.mirror import HindsightMirror, document_type_from_tags
+from bibliophage_server.ingestion.xberg_pipeline import XbergPipeline
+from bibliophage_server.proto_converters import datetime_to_proto_ts
 
 logger = logging.getLogger(__name__)
 

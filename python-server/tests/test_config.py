@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-import config as config_mod
-from config import (
+import bibliophage_server.config as config_mod
+from bibliophage_server.config import (
     DEFAULT_DB_PASSWORD,
     EmbeddingConfig,
     HindsightConfig,

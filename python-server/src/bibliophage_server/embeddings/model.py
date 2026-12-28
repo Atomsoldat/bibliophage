@@ -13,7 +13,7 @@ import logging
 
 from langchain_openai import OpenAIEmbeddings
 
-from config import get_settings
+from bibliophage_server.config import get_settings
 
 logger = logging.getLogger(__name__)
 

@@ -2,10 +2,10 @@ import logging
 
 import bibliophage.v1alpha3.document_pb2 as document_api
 import bibliophage.v1alpha3.embedding_pb2 as embedding_api
-from config import get_settings
-from db.postgres_db import get_postgres_db
-from hindsight.mirror import HindsightMirror, document_type_from_tags
-from proto_converters import (
+from bibliophage_server.config import get_settings
+from bibliophage_server.db.postgres_db import get_postgres_db
+from bibliophage_server.hindsight.mirror import HindsightMirror, document_type_from_tags
+from bibliophage_server.proto_converters import (
     datetime_to_proto_ts,
     metadata_proto_to_dict,
     row_to_proto_document,

@@ -11,16 +11,16 @@ from bibliophage.v1alpha3.embedding_connect import EmbeddingServiceASGIApplicati
 from bibliophage.v1alpha3.graph_connect import GraphServiceASGIApplication
 from bibliophage.v1alpha3.pdf_connect import PdfServiceASGIApplication
 from bibliophage.v1alpha3.tag_connect import TagServiceASGIApplication
-from chat.service import ChatServiceImplementation
-from config import EMBEDDING_DIMENSION
-from db import postgres_db
-from documents.service import DocumentServiceImplementation
-from embeddings.model import embed_query
-from embeddings.service import EmbeddingServiceImplementation
-from graph.service import GraphServiceImplementation
-from ingestion.service import LoadingServiceImplementation
-from logging_interceptor import LoggingInterceptor
-from tags.service import TagServiceImplementation
+from bibliophage_server.chat.service import ChatServiceImplementation
+from bibliophage_server.config import EMBEDDING_DIMENSION
+from bibliophage_server.db import postgres_db
+from bibliophage_server.documents.service import DocumentServiceImplementation
+from bibliophage_server.embeddings.model import embed_query
+from bibliophage_server.embeddings.service import EmbeddingServiceImplementation
+from bibliophage_server.graph.service import GraphServiceImplementation
+from bibliophage_server.ingestion.service import LoadingServiceImplementation
+from bibliophage_server.logging_interceptor import LoggingInterceptor
+from bibliophage_server.tags.service import TagServiceImplementation
 
 
 def configure_logging():

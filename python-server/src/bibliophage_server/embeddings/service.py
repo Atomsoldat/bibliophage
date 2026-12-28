@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from typing import Any
 
 import bibliophage.v1alpha3.embedding_pb2 as api
-import embeddings.chunking as chunking_strategies
-from config import get_settings
-from db.postgres_db import get_postgres_db
-from embeddings.model import embed_texts
+import bibliophage_server.embeddings.chunking as chunking_strategies
+from bibliophage_server.config import get_settings
+from bibliophage_server.db.postgres_db import get_postgres_db
+from bibliophage_server.embeddings.model import embed_texts
 
 logger = logging.getLogger(__name__)
 

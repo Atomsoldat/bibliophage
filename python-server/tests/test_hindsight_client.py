@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import pytest
 
-from config import HindsightConfig
-from hindsight.client import HindsightClientWrapper
+from bibliophage_server.config import HindsightConfig
+from bibliophage_server.hindsight.client import HindsightClientWrapper
 
 
 class _FakeChunkData:

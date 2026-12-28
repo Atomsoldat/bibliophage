@@ -18,7 +18,7 @@ sync:
     uv sync --extra {{backend}} --extra dev
 
 dev:
-    uv run --extra {{backend}} python -m uvicorn --reload server:api_server
+    uv run --extra {{backend}} python -m uvicorn --reload bibliophage_server.server:api_server
 
 test *args:
     uv run --extra {{backend}} --extra dev pytest tests {{args}}

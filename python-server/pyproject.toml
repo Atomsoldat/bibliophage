@@ -62,8 +62,10 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-# Tells hatchling that src/ is the root of the wheel. With this, src/server.py
-# is installed as `server`, src/bibliophage/... as `bibliophage....`, etc.
+# Tells hatchling that src/ is the root of the wheel. With this, the two
+# packages under src/ install as their own top-level names:
+#   src/bibliophage_server/...  -> bibliophage_server   (all first-party code)
+#   src/bibliophage/...         -> bibliophage          (generated proto stubs)
 # Combined with the editable self-install below, this puts src/ on sys.path
 # without anyone needing to set PYTHONPATH.
 [tool.hatch.build.targets.wheel]
@@ -176,3 +178,9 @@ exclude_lines = [
     "if TYPE_CHECKING:",
 ]
 show_missing = true
+
+# Both packages under src/ are our code, not PyPI packages, so deptry must
+# not treat `import bibliophage_server...` / `import bibliophage...` as
+# third-party. this silences the DEP003 noise we otherwise would get
+[tool.deptry]
+known_first_party = ["bibliophage_server", "bibliophage"]

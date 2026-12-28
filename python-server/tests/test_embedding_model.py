@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-import server as server_mod
-from config import EMBEDDING_DIMENSION
+import bibliophage_server.server as server_mod
+from bibliophage_server.config import EMBEDDING_DIMENSION
 
 _VECTORS_SQL = Path(server_mod.__file__).parent / "db" / "schema" / "vectors.sql"
 

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from config import HindsightConfig
-from hindsight.reindex import reindex
+from bibliophage_server.config import HindsightConfig
+from bibliophage_server.hindsight.reindex import reindex
 
 
 class FakeWrapper:

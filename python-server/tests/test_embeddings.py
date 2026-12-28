@@ -7,8 +7,8 @@ We stub the client so tests don't need a running server.
 
 import pytest
 
-import embeddings.model as embeddings_module
-from embeddings.model import embed_query, embed_texts
+import bibliophage_server.embeddings.model as embeddings_module
+from bibliophage_server.embeddings.model import embed_query, embed_texts
 
 
 class _FakeClient:

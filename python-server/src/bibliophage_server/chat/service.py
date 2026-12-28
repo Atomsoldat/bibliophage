@@ -11,12 +11,12 @@ from dataclasses import dataclass
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from bibliophage.v1alpha3 import chat_pb2 as api
-from chat.llm_access import DocumentContext, get_llm_client
-from config import get_settings
-from db.postgres_db import get_postgres_db
-from embeddings.model import embed_query
-from hindsight.client import HindsightClientWrapper
-from hindsight.recall import HindsightRecallAdapter
+from bibliophage_server.chat.llm_access import DocumentContext, get_llm_client
+from bibliophage_server.config import get_settings
+from bibliophage_server.db.postgres_db import get_postgres_db
+from bibliophage_server.embeddings.model import embed_query
+from bibliophage_server.hindsight.client import HindsightClientWrapper
+from bibliophage_server.hindsight.recall import HindsightRecallAdapter
 
 logger = logging.getLogger(__name__)
 

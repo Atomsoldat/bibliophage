@@ -10,7 +10,7 @@ authority label.
 
 import pytest
 
-from chat.llm_access import DocumentContext, LLMClient
+from bibliophage_server.chat.llm_access import DocumentContext, LLMClient
 
 
 def _bare_client() -> LLMClient:

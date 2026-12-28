@@ -2,7 +2,7 @@
 
 import pytest
 
-from ingestion.batch_size_calculator import calculate_batch_size
+from bibliophage_server.ingestion.batch_size_calculator import calculate_batch_size
 
 
 @pytest.mark.unit

@@ -10,7 +10,7 @@ from google.protobuf import timestamp_pb2
 
 import bibliophage.v1alpha3.document_pb2 as document_api
 import bibliophage.v1alpha3.tag_pb2 as tag_api
-from proto_converters import (
+from bibliophage_server.proto_converters import (
     datetime_to_proto_ts,
     metadata_dict_to_proto,
     metadata_proto_to_dict,

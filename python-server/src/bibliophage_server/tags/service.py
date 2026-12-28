@@ -1,8 +1,8 @@
 import logging
 
 import bibliophage.v1alpha3.tag_pb2 as tag_api
-from db.postgres_db import get_postgres_db
-from proto_converters import (
+from bibliophage_server.db.postgres_db import get_postgres_db
+from bibliophage_server.proto_converters import (
     row_to_proto_tag,
 )
 

@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from config import HindsightConfig
-from hindsight.recall import HindsightRecallAdapter, RecallHit
+from bibliophage_server.config import HindsightConfig
+from bibliophage_server.hindsight.recall import HindsightRecallAdapter, RecallHit
 
 
 class _FakeChunkData:
@@ -99,7 +99,7 @@ async def test_recall_drops_hits_for_missing_documents() -> None:
 
 @pytest.mark.unit
 async def test_chat_uses_search_similar_when_chat_retrieval_off(monkeypatch) -> None:
-    from chat.service import ChatServiceImplementation
+    from bibliophage_server.chat.service import ChatServiceImplementation
 
     cfg = HindsightConfig(enabled=True, chat_retrieval=False)
     svc = ChatServiceImplementation.__new__(ChatServiceImplementation)
@@ -120,7 +120,7 @@ async def test_chat_uses_search_similar_when_chat_retrieval_off(monkeypatch) -> 
 
 @pytest.mark.unit
 async def test_chat_uses_recall_when_chat_retrieval_on() -> None:
-    from chat.service import ChatServiceImplementation, RetrievedChunkInfo
+    from bibliophage_server.chat.service import ChatServiceImplementation, RetrievedChunkInfo
 
     cfg = HindsightConfig(enabled=True, chat_retrieval=True)
     resp = _FakeResponse(
@@ -146,7 +146,7 @@ async def test_chat_uses_recall_when_chat_retrieval_on() -> None:
 
 @pytest.mark.unit
 async def test_chat_falls_back_to_search_similar_when_sidecar_unreachable() -> None:
-    from chat.service import ChatServiceImplementation
+    from bibliophage_server.chat.service import ChatServiceImplementation
 
     cfg = HindsightConfig(enabled=True, chat_retrieval=True)
     adapter = HindsightRecallAdapter(

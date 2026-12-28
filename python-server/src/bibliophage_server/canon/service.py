@@ -1,8 +1,8 @@
 import logging
 
 import bibliophage.v1alpha3.canon_pb2 as canon_api
-from db.postgres_db import get_postgres_db
-from proto_converters import (
+from bibliophage_server.db.postgres_db import get_postgres_db
+from bibliophage_server.proto_converters import (
     datetime_to_proto_ts,
     row_to_proto_document,
 )

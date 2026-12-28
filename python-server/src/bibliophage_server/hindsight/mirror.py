@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import logging
 
-from config import HindsightConfig
-from hindsight.client import HindsightClientWrapper
+from bibliophage_server.config import HindsightConfig
+from bibliophage_server.hindsight.client import HindsightClientWrapper
 
 logger = logging.getLogger(__name__)
 

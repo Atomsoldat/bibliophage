@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 
-from config import HindsightConfig
+from bibliophage_server.config import HindsightConfig
 
 logger = logging.getLogger(__name__)
 

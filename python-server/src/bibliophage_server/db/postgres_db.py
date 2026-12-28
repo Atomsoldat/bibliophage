@@ -29,7 +29,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Json, Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from config import get_settings
+from bibliophage_server.config import get_settings
 
 logger = logging.getLogger(__name__)
 

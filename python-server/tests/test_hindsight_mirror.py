@@ -18,10 +18,10 @@ import pytest
 
 import bibliophage.v1alpha3.document_pb2 as document_api
 import bibliophage.v1alpha3.pdf_pb2 as pdf_api
-from config import HindsightConfig
-from documents.service import DocumentServiceImplementation
-from hindsight.mirror import HindsightMirror
-from ingestion.service import LoadingServiceImplementation
+from bibliophage_server.config import HindsightConfig
+from bibliophage_server.documents.service import DocumentServiceImplementation
+from bibliophage_server.hindsight.mirror import HindsightMirror
+from bibliophage_server.ingestion.service import LoadingServiceImplementation
 
 _NOW = _dt.datetime(2026, 1, 1, tzinfo=_dt.timezone.utc)
 
