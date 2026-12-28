@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.12.*"
 resolution-markers = [
     "sys_platform == 'win32'",
@@ -189,6 +189,7 @@ dependencies = [
     { name = "langchain-postgres" },
     { name = "pgvector" },
     { name = "platformdirs" },
+    { name = "protobuf" },
     { name = "protoc-gen-connect-python" },
     { name = "psutil" },
     { name = "psycopg" },
@@ -231,6 +232,7 @@ requires-dist = [
     { name = "langchain-postgres", specifier = ">=0.0.15,<0.0.16" },
     { name = "pgvector", specifier = ">=0.3.5,<0.4" },
     { name = "platformdirs", specifier = ">=4,<5" },
+    { name = "protobuf", specifier = ">=6.33,<7" },
     { name = "protoc-gen-connect-python", specifier = ">=0.7.1,<0.8" },
     { name = "psutil", specifier = ">=7.2.1,<8" },
     { name = "psycopg", specifier = ">=3.2.10,<4" },

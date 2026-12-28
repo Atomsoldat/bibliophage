@@ -16,6 +16,10 @@ dependencies = [
     "grpcio>=1.73.1,<2",
     "grpcio-tools>=1.73.1,<2",
     "grpcio-reflection>=1.45.0,<2",
+    # protobuf runtime: the generated *_pb2 stubs import google.protobuf
+    # directly, so we declare it rather than leaning on grpcio-tools to pull
+    # it in transitively.
+    "protobuf>=6.33,<7",
     "fastapi>=0.128.0,<0.129",
     "uvicorn>=0.40.0,<0.41",
     "pydantic-settings>=2.12.0,<3",
