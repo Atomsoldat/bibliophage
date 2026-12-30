@@ -1,6 +1,6 @@
 """Unit tests for ingestion/service.py's document_type-tag pass-through behavior.
 
-The docling pipeline, settings, and database are all faked so these run
+The ingestion pipeline, settings, and database are all faked so these run
 without a real model, database connection, or environment configuration.
 Ingestion no longer classifies PDFs at all (neither document_type nor
 source_type is inferred from the PDF's declared type string, both of which
@@ -16,23 +16,28 @@ from datetime import UTC, datetime
 import pytest
 
 import bibliophage.v1alpha3.pdf_pb2 as pdf_api
-import bibliophage_server.ingestion.service as ingestion_service_module
 from bibliophage_server.ingestion.service import LoadingServiceImplementation
 
 
-class _FakeDoclingPipeline:
-    def __init__(self, *args, **kwargs):
-        pass
+class _FakeXberg:
+    """Stand-in for XbergPipeline. process_pdf is async and takes only
+    pdf_bytes/pdf_name, matching the real pipeline the service awaits."""
 
-    def process_pdf(
-        self, *, pdf_bytes, pdf_name, use_smart_batching, memory_per_page_mb
-    ):
+    async def process_pdf(self, *, pdf_bytes, pdf_name):
         return {
             "content": "fake content",
-            "processed_batches": [1],
+            "processed_batches": 1,
             "successful_batches": 1,
             "total_pages": 3,
         }
+
+
+class _NoopMirror:
+    """Satisfies the service's mirror dependency; records nothing — these
+    tests assert on store_document kwargs, not on mirroring."""
+
+    async def mirror_store(self, document_id, content, document_type=None):
+        pass
 
 
 @dataclass
@@ -49,14 +54,16 @@ class _FakeDb:
 
 
 @pytest.fixture
-def ingestion_service(monkeypatch):
+def ingestion_service():
     fake_db = _FakeDb()
-    monkeypatch.setattr(
-        ingestion_service_module, "DoclingPipeline", _FakeDoclingPipeline
+    # Inject fakes through the constructor's DI seam rather than monkeypatching
+    # module globals — the pipeline is XbergPipeline now, and the service also
+    # takes a mirror.
+    service = LoadingServiceImplementation(
+        db=fake_db,
+        xberg_pipeline=_FakeXberg(),
+        mirror=_NoopMirror(),
     )
-    monkeypatch.setattr(ingestion_service_module, "get_postgres_db", lambda: fake_db)
-    monkeypatch.setattr(ingestion_service_module, "get_settings", lambda: None)
-    service = LoadingServiceImplementation()
     return service, fake_db
 
 
