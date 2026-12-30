@@ -6,12 +6,12 @@ import pytest
 import bibliophage.v1alpha3.pdf_pb2 as pdf_api
 
 
-# TODO: is this the correct marker here? we are basically testing a test...
 @pytest.mark.integration
 def test_pdf_creation(sample_pdf):
     assert os.path.exists(sample_pdf)
 
 
+@pytest.mark.integration
 # This decorator tells pytest that the function is asynchronous
 # pytest will run the function in an event loop
 # asynchronous functions just return a coroutine object when invoked, which does not
