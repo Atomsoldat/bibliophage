@@ -272,3 +272,28 @@ async def token_embedded_document(test_document, embedding_client):
             f"Failed to cleanup embeddings for {test_document.id}: {e}",
             exc_info=True,
         )
+
+
+# ── bucket-marker guard ───────────────────────────────────────────────────
+# Every test must declare its bucket: @pytest.mark.unit or
+# @pytest.mark.integration. `just test` gates on these markers (-m "not
+# integration") and we do not want ambiguous tests
+# `--strict-markers` only rejects *unknown* markers; it does not require one to
+# be present. This hook does
+_BUCKET_MARKERS = ("unit", "integration")
+
+
+def pytest_collection_modifyitems(config, items):
+    unmarked = [
+        item.nodeid
+        for item in items
+        if isinstance(item, pytest.Function)
+        and not any(item.get_closest_marker(m) for m in _BUCKET_MARKERS)
+    ]
+    if unmarked:
+        listing = "\n  ".join(unmarked)
+        raise pytest.UsageError(
+            "These tests declare neither @pytest.mark.unit nor "
+            "@pytest.mark.integration. Add exactly one so the just-test "
+            f"split can bucket them:\n  {listing}"
+        )
