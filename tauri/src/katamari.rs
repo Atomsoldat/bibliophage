@@ -134,7 +134,7 @@ impl Paths {
 }
 
 /// Cheap presence check: the stamp exists and records the currently pinned sha
-/// for this artifact. Performs no payload hashing. A mismatch / missing installed file 
+/// for this artifact. Performs no payload hashing. A mismatch / missing installed file
 /// report "not present -> acquire".
 async fn is_present(paths: &Paths, a: &Artifact) -> bool {
     let stamp_file = paths.stamp_path(a.id);
@@ -155,11 +155,9 @@ async fn is_present(paths: &Paths, a: &Artifact) -> bool {
 /// Does the installed payload exist on disk? (stat only)
 async fn installed_payload_present(paths: &Paths, a: &Artifact) -> bool {
     match &a.install {
-        Install::Executable { dest_name } => {
-            tokio::fs::try_exists(paths.bin.join(dest_name))
-                .await
-                .unwrap_or(false)
-        }
+        Install::Executable { dest_name } => tokio::fs::try_exists(paths.bin.join(dest_name))
+            .await
+            .unwrap_or(false),
         Install::TarballStrip1 { dest_dir } => {
             // The extracted dir existing + non-empty is our presence proxy.
             let dir = paths.bin.join(dest_dir);
@@ -172,7 +170,7 @@ async fn installed_payload_present(paths: &Paths, a: &Artifact) -> bool {
 }
 
 /// Acquire an artifact: download + verify, run its
-/// install step, then write the provenance stamp. 
+/// install step, then write the provenance stamp.
 async fn acquire(paths: &Paths, a: &Artifact) -> Result<()> {
     tokio::fs::create_dir_all(&paths.cache)
         .await
@@ -241,9 +239,9 @@ async fn extract_tarball_strip1(archive: &Path, dest_dir: &Path) -> Result<()> {
             if let Some(parent) = out.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            entry.unpack(&out).with_context(|| {
-                format!("unpacking {} -> {}", path.display(), out.display())
-            })?;
+            entry
+                .unpack(&out)
+                .with_context(|| format!("unpacking {} -> {}", path.display(), out.display()))?;
         }
         Ok(())
     })

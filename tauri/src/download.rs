@@ -189,7 +189,7 @@ async fn sha256_of_file(path: &Path) -> Result<[u8; 32], anyhow::Error> {
 // counterpart to download_file's fused streaming verify (we don't want to invoke
 // download_file() just to check whether a file is intact/correct, but download_file() validates
 // inline, so it can not call this function either)
-// Not yet wired to a caller 
+// Not yet wired to a caller
 #[allow(dead_code)]
 pub async fn verify_file(path: &Path, expected_sha256: &str) -> Result<bool, anyhow::Error> {
     let actual = sha256_of_file(path).await?;

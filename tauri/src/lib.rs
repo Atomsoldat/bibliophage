@@ -108,7 +108,11 @@ pub fn run() {
     // dir). Both the setup closure (launching children) and the exit closure
     // (`pg0 stop`) need the pg0 path, so resolve once here and clone the
     // owned PathBufs into each closure.
-    let katamari_paths = katamari::Paths::from_base(&cfg.katamari.resolved_artifact_dir().expect("failed to resolve external artifact directory"));
+    let katamari_paths = katamari::Paths::from_base(
+        &cfg.katamari
+            .resolved_artifact_dir()
+            .expect("failed to resolve external artifact directory"),
+    );
     let pg0_bin = katamari_paths.pg0_bin();
     let llama_server_bin = katamari_paths.llama_server_bin();
     // Path the exit handler spawns for `pg0 stop`.
@@ -407,7 +411,6 @@ pub fn run() {
             } else if cfg.hindsight.enabled {
                 println!(
                     "[hindsight] dev mode off; not starting the retrieval sidecar; TODO: figure out how to start in prod"
-                     
                 );
             } else {
                 println!(

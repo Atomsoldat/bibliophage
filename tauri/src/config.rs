@@ -62,7 +62,7 @@ pub struct EmbeddingConfig {
     pub model_name: String,
 }
 
-// Hindsight retrieval sidecar. Uses the llm provided by llama.cpp  
+// Hindsight retrieval sidecar. Uses the llm provided by llama.cpp
 // `#[serde(default)]` on the struct
 // field in BibliophageConfig keeps an absent [hindsight] section from breaking
 // the existing config shape.
@@ -127,7 +127,7 @@ pub struct BibliophageConfig {
 }
 
 // Artifact provisioning (katamari) settings. `artifact_dir` is where the shell
-// caches and installs the external (binary / model / cat picture) artifacts it downloads 
+// caches and installs the external (binary / model / cat picture) artifacts it downloads
 // deserialized as Option so an absent key is detectable; unset falls back to the
 // per-OS default. Overridable via TOML or env, env winning
 #[derive(Debug, Deserialize, Clone, Default)]
@@ -220,8 +220,7 @@ fn discover(start: &Path) -> Option<PathBuf> {
     }
     #[cfg(target_os = "macos")]
     {
-        let candidate =
-            PathBuf::from("/Library/Application Support/bibliophage").join(FILE_NAME);
+        let candidate = PathBuf::from("/Library/Application Support/bibliophage").join(FILE_NAME);
         if candidate.is_file() {
             return Some(candidate);
         }
