@@ -13,7 +13,13 @@ dev:
     uv run --extra dev python -m granian --interface asgi --reload bibliophage_server.server:api_server
 
 test *args:
-    uv run --extra dev pytest tests {{args}}
+    uv run --extra dev pytest tests -m "not integration" {{args}}
+
+# integration tests expect application components to be available
+# TODO: make sure these work with running bibliophage via the top level
+# Justfile target `dev`
+test-integration *args:
+    uv run --extra dev pytest tests -m integration {{args}}
 
 lint: linter types deps ded
 
