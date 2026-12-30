@@ -11,3 +11,7 @@ and allow expanding the sidebar as needed, if someone wants to do more with the 
 Persist unfinished changes to a kind of "unfinished business" table, offer to recreate them on restart. Periodically clean up or evict after X unsaved changes have accumulated
 
 We might want to expose the ability to use OCR for handwritten notes or Scanned PDFs https://docling-project.github.io/docling/reference/pipeline_options/#docling.datamodel.pipeline_options.PdfPipelineOptions.do_ocr 
+
+Hindsight logs stuff like this during startup. Looks like a download. I would rather it didnt have to do that.
+[hindsight] 2026-12-30 08:25:22,915 - INFO - httpx2 - HTTP Request: GET https://huggingface.co/api/models/hindsight-ai/hs-rerank-1/revision/main "HTTP/1.1 200 OK"
+[hindsight] Fetching 1 files: 100%|██████████| 1/1 [00:00<00:00, 2413.29it/s]
