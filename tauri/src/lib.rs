@@ -171,7 +171,19 @@ pub fn run() {
                         .arg(&llama_port)
                         .arg("--models-dir")
                         .arg(&llama_models_dir)
-                        .arg("--embeddings"),
+                        .arg("--embeddings")
+                        // Offload all layers to GPU. In router mode this flag
+                        // propagates to every spawned model instance (same as
+                        // --embeddings/--ctx-size do). 999 = "all layers";
+                        // llama caps to the model's actual layer count. Without
+                        // this the router spawned children with 0 GPU layers 
+                        .arg("--n-gpu-layers")
+                        .arg("999")
+                        .arg("--ctx-size")
+                        // model page says it supports up to 256k
+                        //.arg("256000"),
+                        .arg("128000"),
+                        
                 )
             });
 
