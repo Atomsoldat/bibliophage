@@ -18,3 +18,16 @@ Hindsight logs stuff like this during startup. Looks like a download. I would ra
 
 If we come across an already running child process, currently, we just say "Okay then" and use it. We don't gather logs or try to shut it down, when we exit, because we don't
 have a handle on that process.
+
+Downloading of stuff we need should be unified, no matter if its LLM weights or external binaries
+
+Saving a document should return success when the primary database is done writing
+
+
+llama.cpp seems to not be properly terminated when hitting CTRL+C
+
+visual indicator for context usage / overflow
+
+Allow configuration of llm related parameters for llama.cpp. Maybe we can define a kind of generic "subprocess args" config parameter for each child process, then we don't have to route everyhing through individual config bits
+
+We are currently retaining agent and user responses as one memory in hindsight. This may or may not be ideal. Review, whether we want to split this by storing them separately.
