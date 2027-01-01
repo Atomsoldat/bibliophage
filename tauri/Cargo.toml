@@ -27,15 +27,25 @@ anyhow = "1.0.105"
 hex = "0.4"
 reqwest = { version = "0.13.5", features = ["rustls"] }
 sha2 = "0.10"
-tokio = { version = "1.54.2", features = ["fs", "rt-multi-thread", "time"] }
+tokio = { version = "1.54.2", features = ["fs", "rt-multi-thread", "time", "signal"] }
 clap = { version = "4", features = ["derive"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
 # cross-platform per-user / system config directory resolution
 directories = "6"
 tokio-postgres = "0.7"
+# composable cancellation signal shared across the healthcheck/shutdown tasks
+tokio-util = "0.7"
+# capped exponential backoff generator (iterator of Option<Duration>) for the
+# restart schedule
+exponential-backoff = "2"
 # tarball extraction for the llama.cpp artifact bundle
 flate2 = "1"
 tar = "0.4"
+# POSIX killpg for the graceful SIGTERM-to-process-group shutdown step the
+# shell plugin does not offer (its kill is SIGKILL-only). Already in the tree
+# via tauri-plugin-shell; declared directly so the supervisor can call it.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
