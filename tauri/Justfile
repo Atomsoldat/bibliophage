@@ -1,8 +1,10 @@
 dev:
 	cargo tauri dev
+test:
+	cargo tauri test
 
 format:
 	cargo fmt
-	cargo clippy --fix
+	cargo clippy --fix --allow-dirty
 check:
 	cargo check
