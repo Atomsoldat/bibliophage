@@ -37,7 +37,18 @@ exclude = [
 
 # https://docs.astral.sh/ruff/rules/
 [lint]
-select = ["ALL"]
+select = [
+    "E", "W",    # pycodestyle
+    "F",         # pyflakes
+    "I",         # isort (import sorting)
+    "N",         # pep8-naming
+    "UP",        # pyupgrade (modern syntax)
+    "B",         # flake8-bugbear (real bug catchers)
+    "C4",        # flake8-comprehensions
+    "SIM",       # flake8-simplify
+    "RUF",       # ruff's own good rules
+]
+
 
 ignore = [
     # less squiggles for now...
