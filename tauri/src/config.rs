@@ -160,16 +160,12 @@ fn default_artifact_dir() -> Result<PathBuf> {
 // python-server sidecar gets granian's --reload). Resolution precedence is
 // handled in `load()`: --dev flag > env > [dev] in TOML > default false.
 #[derive(Debug, Deserialize, Clone)]
+#[derive(Default)]
 pub struct DevConfig {
     #[serde(default)]
     pub mode: bool,
 }
 
-impl Default for DevConfig {
-    fn default() -> Self {
-        DevConfig { mode: false }
-    }
-}
 
 /// Try to discover the config file in several default locations, in order:
 /// 1. per-user config dir — `~/.config/bibliophage/bibliophage.toml` on Linux,
@@ -250,11 +246,10 @@ fn resolve_config_path(cli_config: Option<PathBuf>) -> Option<PathBuf> {
     if let Some(p) = cli_config {
         return Some(p);
     }
-    if let Ok(env_val) = std::env::var("BIBLIOPHAGE_CONFIG") {
-        if !env_val.is_empty() {
+    if let Ok(env_val) = std::env::var("BIBLIOPHAGE_CONFIG")
+        && !env_val.is_empty() {
             return Some(PathBuf::from(env_val));
         }
-    }
     let cwd = std::env::current_dir().ok()?;
     discover(&cwd)
 }
