@@ -15,3 +15,6 @@ We might want to expose the ability to use OCR for handwritten notes or Scanned 
 Hindsight logs stuff like this during startup. Looks like a download. I would rather it didnt have to do that.
 [hindsight] 2026-12-30 08:25:22,915 - INFO - httpx2 - HTTP Request: GET https://huggingface.co/api/models/hindsight-ai/hs-rerank-1/revision/main "HTTP/1.1 200 OK"
 [hindsight] Fetching 1 files: 100%|██████████| 1/1 [00:00<00:00, 2413.29it/s]
+
+If we come across an already running child process, currently, we just say "Okay then" and use it. We don't gather logs or try to shut it down, when we exit, because we don't
+have a handle on that process.
