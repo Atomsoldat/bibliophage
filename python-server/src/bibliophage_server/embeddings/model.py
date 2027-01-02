@@ -31,7 +31,7 @@ def get_embedding_model() -> OpenAIEmbeddings:
     requests the configured embedding model id. Construction does no network
     I/O; the first embed call is what actually hits the server.
     """
-    global _embedding_model  # noqa: PLW0603
+    global _embedding_model
     if _embedding_model is None:
         settings = get_settings()
         model_name = settings.embedding.model_name

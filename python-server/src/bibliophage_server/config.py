@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_DB_HOST = "localhost"
 DEFAULT_DB_PORT = 5432
 DEFAULT_DB_USER = "bibliophage"
-DEFAULT_DB_PASSWORD = "bibliophage"  # noqa: S105 - documented insecure dev default
+DEFAULT_DB_PASSWORD = "bibliophage"
 DEFAULT_DB_NAME = "bibliophage"
 
 _CONFIG_ENV_VAR = "BIBLIOPHAGE_CONFIG"
@@ -355,7 +355,7 @@ def load_settings_or_exit(config_path: Path | str | None = None) -> Settings:
         first = errors[0] if errors else {}
         loc = ".".join(str(p) for p in first.get("loc", ())) or "config"
         msg = first.get("msg", "invalid value")
-        print(  # noqa: T201 - intentional user-facing stderr message, not logging
+        print(
             f"error: invalid configuration ({loc}): {msg}. "
             f"Check bibliophage.toml or the corresponding environment variable.",
             file=sys.stderr,
@@ -376,7 +376,7 @@ def get_settings() -> Settings:
     loading/validation happens once. On invalid config it exits tidily rather
     than raising a traceback.
     """
-    global _settings  # noqa: PLW0603
+    global _settings
     if _settings is None:
         _settings = load_settings_or_exit()
     return _settings

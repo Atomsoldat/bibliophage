@@ -79,7 +79,7 @@ class LLMClient:
     def chat_model(self) -> ChatOpenAI:
         """The ChatOpenAI instance (built on first access)."""
         self.ensure_ready()
-        assert self._chat_model is not None  # noqa: S101 - set by ensure_ready
+        assert self._chat_model is not None
         return self._chat_model
 
     def _build_context_prompt(
@@ -272,7 +272,7 @@ class LLMClient:
 
 def get_llm_client() -> LLMClient:
     """Get singleton LLM client instance."""
-    global _llm_client  # noqa: PLW0603
+    global _llm_client
     if _llm_client is None:
         _llm_client = LLMClient()
     return _llm_client

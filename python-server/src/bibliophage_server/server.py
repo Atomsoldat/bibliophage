@@ -53,7 +53,7 @@ async def lifespan(app: FastAPI):
     logger.info("Pre-warming embedding model...")
     actual_dim = len(embed_query("dimension probe"))
     if actual_dim != EMBEDDING_DIMENSION:
-        print(  # noqa: T201 - intentional user-facing stderr message, not logging
+        print(
             f"error: embedding model returns {actual_dim}-dim vectors but "
             f"EMBEDDING_DIMENSION is {EMBEDDING_DIMENSION} (must match the "
             f"VECTOR(N) column in vectors.sql). Fix [embedding].model_name or "

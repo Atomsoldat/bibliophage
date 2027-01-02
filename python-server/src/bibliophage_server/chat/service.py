@@ -59,7 +59,7 @@ class ChatServiceImplementation:
         request: api.ChatRequest,
         # TODO: Find actual Connect RPC context type and add type hint
         # Disables: ANN001 (missing type annotation), ARG002 (unused argument)
-        ctx,  # noqa: ANN001, ARG002
+        ctx,
     ) -> AsyncIterator[api.ChatResponseChunk]:
         """Stream chat responses token-by-token using LangChain's astream.
 
@@ -293,7 +293,7 @@ class ChatServiceImplementation:
 
         # Add context documents to system prompt (selected documents section)
         if context_documents:
-            context_text = self.llm._build_context_prompt(context_documents)  # noqa: SLF001
+            context_text = self.llm._build_context_prompt(context_documents)
             system_prompt += f"\n\n=== SELECTED DOCUMENTS ===\n{context_text}"
 
         # Add retrieved chunks (auto-retrieved excerpts section)
