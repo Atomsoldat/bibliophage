@@ -15,12 +15,31 @@ export interface ContextDocument {
   snippet: string
 }
 
+export interface RetrievedTag {
+  name: string
+  values: string[]
+}
+
 export interface RetrievedChunk {
   chunkId: string
   documentId: string
   documentName: string
   content: string
   similarity: number
+  // surface-recall-transparency: optional inspection detail (recall path only)
+  scoreFinal?: number
+  scoreReranker?: number
+  scoreSemantic?: number
+  scoreKeyword?: number
+  whyMatched?: string
+  documentType?: string
+  isMemory?: boolean
+  documentTags?: RetrievedTag[]
+}
+
+export interface DroppedHit {
+  reason: string
+  count: number
 }
 
 export const useChatStore = defineStore('chat', () => {
@@ -30,6 +49,7 @@ export const useChatStore = defineStore('chat', () => {
   const currentStreamingMessageId = ref<string | null>(null)
   const autoRetrievalEnabled = ref(true)
   const retrievedChunks = ref<RetrievedChunk[]>([])
+  const droppedHits = ref<DroppedHit[]>([])
 
   const conversationHistory = computed(() =>
     messages.value.map(msg => ({
@@ -111,6 +131,11 @@ export const useChatStore = defineStore('chat', () => {
 
   function clearRetrievedChunks() {
     retrievedChunks.value = []
+    droppedHits.value = []
+  }
+
+  function setDroppedHits(drops: DroppedHit[]) {
+    droppedHits.value = drops
   }
 
   return {
@@ -119,6 +144,7 @@ export const useChatStore = defineStore('chat', () => {
     isStreaming,
     autoRetrievalEnabled,
     retrievedChunks,
+    droppedHits,
     conversationHistory,
     addUserMessage,
     startAssistantMessage,
@@ -131,5 +157,6 @@ export const useChatStore = defineStore('chat', () => {
     setAutoRetrievalEnabled,
     setRetrievedChunks,
     clearRetrievedChunks,
+    setDroppedHits,
   }
 })

@@ -276,6 +276,16 @@ export class ChunkMetadata extends Message<ChunkMetadata> {
    */
   retrievedChunks: RetrievedChunk[] = [];
 
+  /**
+   * Recall hits dropped before reaching the model, grouped by reason
+   * (surface-recall-transparency). Empty/absent when nothing was dropped or
+   * when retrieval used a path that produces no drop information (e.g. the
+   * pgvector fallback) — never fabricated.
+   *
+   * @generated from field: repeated bibliophage.v1alpha3.DroppedHitSummary dropped_hits = 4;
+   */
+  droppedHits: DroppedHitSummary[] = [];
+
   constructor(data?: PartialMessage<ChunkMetadata>) {
     super();
     proto3.util.initPartial(data, this);
@@ -287,6 +297,7 @@ export class ChunkMetadata extends Message<ChunkMetadata> {
     { no: 1, name: "model", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "context_documents", kind: "message", T: ContextDocumentInfo, repeated: true },
     { no: 3, name: "retrieved_chunks", kind: "message", T: RetrievedChunk, repeated: true },
+    { no: 4, name: "dropped_hits", kind: "message", T: DroppedHitSummary, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ChunkMetadata {
@@ -303,6 +314,56 @@ export class ChunkMetadata extends Message<ChunkMetadata> {
 
   static equals(a: ChunkMetadata | PlainMessage<ChunkMetadata> | undefined, b: ChunkMetadata | PlainMessage<ChunkMetadata> | undefined): boolean {
     return proto3.util.equals(ChunkMetadata, a, b);
+  }
+}
+
+/**
+ * A count of recall hits dropped for one reason (surface-recall-transparency).
+ *
+ * @generated from message bibliophage.v1alpha3.DroppedHitSummary
+ */
+export class DroppedHitSummary extends Message<DroppedHitSummary> {
+  /**
+   * Machine reason key (e.g. "over_max_hits", "missing_document"). Free-form:
+   * only reasons the recall path can truthfully observe are reported.
+   *
+   * @generated from field: string reason = 1;
+   */
+  reason = "";
+
+  /**
+   * Number of hits dropped for this reason.
+   *
+   * @generated from field: uint32 count = 2;
+   */
+  count = 0;
+
+  constructor(data?: PartialMessage<DroppedHitSummary>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "bibliophage.v1alpha3.DroppedHitSummary";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "count", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DroppedHitSummary {
+    return new DroppedHitSummary().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DroppedHitSummary {
+    return new DroppedHitSummary().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DroppedHitSummary {
+    return new DroppedHitSummary().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DroppedHitSummary | PlainMessage<DroppedHitSummary> | undefined, b: DroppedHitSummary | PlainMessage<DroppedHitSummary> | undefined): boolean {
+    return proto3.util.equals(DroppedHitSummary, a, b);
   }
 }
 
@@ -396,6 +457,61 @@ export class RetrievedChunk extends Message<RetrievedChunk> {
    */
   similarity = 0;
 
+  /**
+   * Per-stage match scores. final is the ranking value; the arm scores are
+   * present only for the arm(s) that surfaced this hit.
+   *
+   * @generated from field: optional float score_final = 6;
+   */
+  scoreFinal?: number;
+
+  /**
+   * @generated from field: optional float score_reranker = 7;
+   */
+  scoreReranker?: number;
+
+  /**
+   * @generated from field: optional float score_semantic = 8;
+   */
+  scoreSemantic?: number;
+
+  /**
+   * @generated from field: optional float score_keyword = 9;
+   */
+  scoreKeyword?: number;
+
+  /**
+   * Short human-readable indication of why this hit matched, derived from
+   * which scores/arms are present (e.g. "matched on meaning").
+   *
+   * @generated from field: optional string why_matched = 10;
+   */
+  whyMatched?: string;
+
+  /**
+   * Owning document's tags (tag name -> its values), when this is a
+   * document-backed hit.
+   *
+   * @generated from field: repeated bibliophage.v1alpha3.RetrievedChunkTag document_tags = 11;
+   */
+  documentTags: RetrievedChunkTag[] = [];
+
+  /**
+   * Owning document's document_type (derived from its document_type tag),
+   * when present.
+   *
+   * @generated from field: optional string document_type = 12;
+   */
+  documentType?: string;
+
+  /**
+   * True when this hit is conversation/derived memory with no owning
+   * document, in which case document_tags/document_type are absent.
+   *
+   * @generated from field: optional bool is_memory = 13;
+   */
+  isMemory?: boolean;
+
   constructor(data?: PartialMessage<RetrievedChunk>) {
     super();
     proto3.util.initPartial(data, this);
@@ -409,6 +525,14 @@ export class RetrievedChunk extends Message<RetrievedChunk> {
     { no: 3, name: "document_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 4, name: "content", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 5, name: "similarity", kind: "scalar", T: 2 /* ScalarType.FLOAT */ },
+    { no: 6, name: "score_final", kind: "scalar", T: 2 /* ScalarType.FLOAT */, opt: true },
+    { no: 7, name: "score_reranker", kind: "scalar", T: 2 /* ScalarType.FLOAT */, opt: true },
+    { no: 8, name: "score_semantic", kind: "scalar", T: 2 /* ScalarType.FLOAT */, opt: true },
+    { no: 9, name: "score_keyword", kind: "scalar", T: 2 /* ScalarType.FLOAT */, opt: true },
+    { no: 10, name: "why_matched", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 11, name: "document_tags", kind: "message", T: RetrievedChunkTag, repeated: true },
+    { no: 12, name: "document_type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 13, name: "is_memory", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RetrievedChunk {
@@ -425,6 +549,55 @@ export class RetrievedChunk extends Message<RetrievedChunk> {
 
   static equals(a: RetrievedChunk | PlainMessage<RetrievedChunk> | undefined, b: RetrievedChunk | PlainMessage<RetrievedChunk> | undefined): boolean {
     return proto3.util.equals(RetrievedChunk, a, b);
+  }
+}
+
+/**
+ * One tag of a retrieved hit's owning document (surface-recall-transparency).
+ *
+ * @generated from message bibliophage.v1alpha3.RetrievedChunkTag
+ */
+export class RetrievedChunkTag extends Message<RetrievedChunkTag> {
+  /**
+   * Tag name (e.g. "document_type", "genre").
+   *
+   * @generated from field: string name = 1;
+   */
+  name = "";
+
+  /**
+   * Tag values (a tag may carry several).
+   *
+   * @generated from field: repeated string values = 2;
+   */
+  values: string[] = [];
+
+  constructor(data?: PartialMessage<RetrievedChunkTag>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "bibliophage.v1alpha3.RetrievedChunkTag";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "values", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RetrievedChunkTag {
+    return new RetrievedChunkTag().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RetrievedChunkTag {
+    return new RetrievedChunkTag().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RetrievedChunkTag {
+    return new RetrievedChunkTag().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RetrievedChunkTag | PlainMessage<RetrievedChunkTag> | undefined, b: RetrievedChunkTag | PlainMessage<RetrievedChunkTag> | undefined): boolean {
+    return proto3.util.equals(RetrievedChunkTag, a, b);
   }
 }
 

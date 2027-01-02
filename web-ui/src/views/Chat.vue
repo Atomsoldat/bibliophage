@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref } from 'vue'
 import { ChunkType } from '../bibliophage/v1alpha3/chat_pb'
 import ChatInput from '../components/chat/ChatInput.vue'
 import ChatMessage from '../components/chat/ChatMessage.vue'
+import ContextDocumentsPanel from '../components/chat/ContextDocumentsPanel.vue'
 import DocumentPicker from '../components/chat/DocumentPicker.vue'
 import { useChatApi } from '../composables/useChatApi'
 import { useLogger } from '../composables/useLogger'
@@ -51,9 +52,26 @@ async function handleSend(message: string) {
                 documentName: c.documentName,
                 content: c.content,
                 similarity: c.similarity,
+                scoreFinal: c.scoreFinal,
+                scoreReranker: c.scoreReranker,
+                scoreSemantic: c.scoreSemantic,
+                scoreKeyword: c.scoreKeyword,
+                whyMatched: c.whyMatched,
+                documentType: c.documentType,
+                isMemory: c.isMemory,
+                documentTags: c.documentTags.map(t => ({
+                  name: t.name,
+                  values: [...t.values],
+                })),
               })),
             )
           }
+          chat.setDroppedHits(
+            (chunk.metadata?.droppedHits ?? []).map(d => ({
+              reason: d.reason,
+              count: d.count,
+            })),
+          )
           const docCount = chunk.metadata?.contextDocuments.length || 0
           const chunkCount = chunk.metadata?.retrievedChunks.length || 0
           logger.notify(
@@ -126,9 +144,14 @@ async function scrollToBottom() {
         <ChatInput v-bind:disabled="chat.isStreaming" @send="handleSend" />
       </div>
 
-      <!-- Sidebar: Document picker -->
-      <div class="w-96 flex-shrink-0">
+      <!-- Sidebar: Document picker + retrieval transparency -->
+      <div class="w-96 flex-shrink-0 flex flex-col gap-4 overflow-y-auto">
         <DocumentPicker />
+        <ContextDocumentsPanel
+          v-if="chat.retrievedChunks.length || chat.droppedHits.length"
+          v-bind:retrieved-chunks="chat.retrievedChunks"
+          v-bind:dropped-hits="chat.droppedHits"
+        />
       </div>
     </div>
   </div>
