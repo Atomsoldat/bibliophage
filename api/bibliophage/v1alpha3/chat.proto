@@ -74,6 +74,22 @@ message ChunkMetadata {
 
   // Auto-retrieved chunks from vector search
   repeated RetrievedChunk retrieved_chunks = 3;
+
+  // Recall hits dropped before reaching the model, grouped by reason
+  // (surface-recall-transparency). Empty/absent when nothing was dropped or
+  // when retrieval used a path that produces no drop information (e.g. the
+  // pgvector fallback) — never fabricated.
+  repeated DroppedHitSummary dropped_hits = 4;
+}
+
+// A count of recall hits dropped for one reason (surface-recall-transparency).
+message DroppedHitSummary {
+  // Machine reason key (e.g. "over_max_hits", "missing_document"). Free-form:
+  // only reasons the recall path can truthfully observe are reported.
+  string reason = 1;
+
+  // Number of hits dropped for this reason.
+  uint32 count = 2;
 }
 
 // Information about a context document
@@ -101,4 +117,40 @@ message RetrievedChunk {
 
   // Cosine similarity score (0-1)
   float similarity = 5;
+
+  // --- surface-recall-transparency: optional inspection detail ---
+  // All fields below are optional/additive: a hit that lacks them (e.g. a
+  // pgvector-fallback hit carrying only `similarity`) still renders.
+
+  // Per-stage match scores. final is the ranking value; the arm scores are
+  // present only for the arm(s) that surfaced this hit.
+  optional float score_final = 6;
+  optional float score_reranker = 7;
+  optional float score_semantic = 8;
+  optional float score_keyword = 9;
+
+  // Short human-readable indication of why this hit matched, derived from
+  // which scores/arms are present (e.g. "matched on meaning").
+  optional string why_matched = 10;
+
+  // Owning document's tags (tag name -> its values), when this is a
+  // document-backed hit.
+  repeated RetrievedChunkTag document_tags = 11;
+
+  // Owning document's document_type (derived from its document_type tag),
+  // when present.
+  optional string document_type = 12;
+
+  // True when this hit is conversation/derived memory with no owning
+  // document, in which case document_tags/document_type are absent.
+  optional bool is_memory = 13;
+}
+
+// One tag of a retrieved hit's owning document (surface-recall-transparency).
+message RetrievedChunkTag {
+  // Tag name (e.g. "document_type", "genre").
+  string name = 1;
+
+  // Tag values (a tag may carry several).
+  repeated string values = 2;
 }
