@@ -1,0 +1,26 @@
+# Hindsight Control Plane UI pointed at the hindsight-api
+# that the Tauri shell already launched on the host.
+# throwaway container intended for debugging
+
+services:
+  hindsight-control-plane:
+    # https://github.com/hindsightai/hindsight/releases
+    image: images.hindsight.ai/hindsight:1.4.1
+    stop_grace_period: 75s  # outlasts the image's start-all.sh shutdown wait
+    ports:
+      - "9999:9999"  # Control Plane web UI
+    environment:
+      # Run the Control Plane ONLY. With the API disabled, start-all.sh starts
+      # no API and touches no embedded pg0 (its pg0 writability check is skipped
+      # when the API isn't running), so nothing here conflicts with or
+      # duplicates the tauri-launched API.
+      HINDSIGHT_ENABLE_API: "false"
+      HINDSIGHT_ENABLE_CP: "true"
+      # localhost would be the container itself, since we dont use host networking here
+      HINDSIGHT_CP_DATAPLANE_API_URL: "http://host.docker.internal:8888"
+      # The API launched by tauri has no access key, so the UI needs none.
+      # HINDSIGHT_CP_ACCESS_KEY: "dummy"
+    # Linux: make host.docker.internal resolve to the host. Harmless elsewhere.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
