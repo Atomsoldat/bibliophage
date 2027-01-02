@@ -33,6 +33,34 @@ models_dir = "sidecars/cache"
 # what llama-server reports at GET /v1/models for the served GGUF
 model_name = "Ministral-3-14B-Instruct-2512-Q8_0"
 
+# llama-server router preset (INI), authored here in llama.cpp's own syntax.
+# The Tauri shell writes this verbatim to a file and passes it as
+# --models-preset; per-model launch args live HERE (not as shell flags), so the
+# router gives each model its own args instead of spraying one flag template
+# across all of them. {models_dir} is substituted by the shell with the
+# ABSOLUTE models directory so the `m=` paths resolve from any working dir.
+#   [*]      applies to every model (full GPU offload).
+#   chat     128k context, NO embeddings.
+#   embedder embeddings on, 512 context (its trained ctx).
+# Section names MUST equal the served model ids (== gguf basename) above.
+# Verified against llama-server build commit 88405c1a: it parses [*] + named
+# per-model sections with m=/ctx-size=/embeddings=/ngl=.
+models_preset = """
+version = 1
+[*]
+ngl = 999
+
+[Ministral-3-14B-Instruct-2512-Q8_0]
+m = {models_dir}/Ministral-3-14B-Instruct-2512-Q8_0.gguf
+ctx-size = 30000
+parallel = 1
+
+[bge-large-en-v1.5-q8_0]
+m = {models_dir}/bge-large-en-v1.5-q8_0.gguf
+embeddings = on
+ctx-size = 512
+"""
+
 [embedding]
 # The embedding model is now a flat GGUF served by llama-server from its
 # --models-dir, exactly like the chat weights, so it lands on the same pile
@@ -83,7 +111,7 @@ database_url = "pg0://hindsight"
 # enable_observations = true
 # When true the chat path retrieves via Hindsight recall; when false the
 # existing pgvector search_similar stays the retrieval source (default-safe).
-chat_retrieval = false
+chat_retrieval = true
 # Optional external reranker.  Left unset, Hindsight uses
 # its built-in LOCAL ONNX reranker (offline, no API key) that the Tauri shell
 # provisions, which is the default, normie-friendly path. To offload reranking to

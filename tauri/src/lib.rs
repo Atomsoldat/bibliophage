@@ -161,6 +161,24 @@ pub fn run() {
             let llama_port = cfg.inference.port.to_string();
             let llama_host = cfg.inference.host.clone();
             let llama_models_dir = cfg.inference.models_dir.clone();
+
+            // Per-model launch args come from a router preset INI in bibliophage.toml
+            // ([inference].models_preset), in llama.cpp's own syntax
+            // Without a preset, router mode (`--models-dir`) applies the parent's flags
+            // to every spawned child, which is dumb
+            // The only transformation is substituting the `{models_dir}` placeholder 
+            // so that we can toss an absolute path in there and prevent any weirdness
+            let models_dir_abs = std::fs::canonicalize(&llama_models_dir)
+                .unwrap_or_else(|_| std::path::PathBuf::from(&llama_models_dir));
+            let preset_ini = cfg
+                .inference
+                .models_preset
+                .replace("{models_dir}", &models_dir_abs.display().to_string());
+            let preset_path = models_dir_abs.join("models-preset.generated.ini");
+            std::fs::write(&preset_path, &preset_ini)
+                .expect("failed to write llama-server models preset");
+            let preset_arg = preset_path.to_string_lossy().to_string();
+
             let llama_spawn: supervisor::SpawnFn = Box::new(move |app: &tauri::AppHandle| {
                 spawn_in_group(
                     app.shell()
@@ -171,19 +189,8 @@ pub fn run() {
                         .arg(&llama_port)
                         .arg("--models-dir")
                         .arg(&llama_models_dir)
-                        .arg("--embeddings")
-                        // Offload all layers to GPU. In router mode this flag
-                        // propagates to every spawned model instance (same as
-                        // --embeddings/--ctx-size do). 999 = "all layers";
-                        // llama caps to the model's actual layer count. Without
-                        // this the router spawned children with 0 GPU layers 
-                        .arg("--n-gpu-layers")
-                        .arg("999")
-                        .arg("--ctx-size")
-                        // model page says it supports up to 256k
-                        //.arg("256000"),
-                        .arg("128000"),
-                        
+                        .arg("--models-preset")
+                        .arg(&preset_arg),
                 )
             });
 

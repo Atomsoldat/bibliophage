@@ -50,6 +50,11 @@ pub struct InferenceConfig {
     // model when hindsight's LLM is enabled; this id is
     // authoritative and must match what llama-server serves.
     pub model_name: String,
+    // Raw llama-server router preset INI; the shell writes it (almost) verbatim to a
+    // file and passes it as `--models-preset`, substituting the single
+    // `{models_dir}` placeholder with the absolute models directory 
+    // This is where per-model launch args live (ctx-size, embeddings on/off, ...)
+    pub models_preset: String,
 }
 
 // Deserialised for completeness / schema validation, but the embedding
