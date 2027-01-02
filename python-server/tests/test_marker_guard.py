@@ -12,7 +12,7 @@ pytest_plugins = ["pytester"]
 
 # The guard lives in the suite's conftest.py; copy it into each nested session
 # so the inner run exercises the real hook, not a reimplementation.
-_GUARD = '''
+_GUARD = """
 import pytest
 
 _BUCKET_MARKERS = ("unit", "integration")
@@ -32,7 +32,7 @@ def pytest_collection_modifyitems(config, items):
             "@pytest.mark.integration. Add exactly one so the just-test "
             f"split can bucket them:\\n  {listing}"
         )
-'''
+"""
 
 _INI = """
 [pytest]

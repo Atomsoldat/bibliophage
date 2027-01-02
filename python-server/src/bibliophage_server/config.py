@@ -204,12 +204,17 @@ class HindsightStrategy(BaseSettings):
 _DEFAULT_STRATEGIES: dict[str, dict[str, object]] = {
     "canon": {"extraction_mode": "verbatim", "enable_observations": False},
     "notes": {"extraction_mode": "concise", "enable_observations": True},
+    # TODO: we might want to allow more aggressive rewriting for chats
+    # but first, we  should see how storing them the way they were written forever
+    # turns out
+    "chat": {"extraction_mode": "concise", "enable_observations": True},
 }
 _DEFAULT_DOCTYPE_STRATEGIES: dict[str, str] = {
     "rules": "canon",
     "campaign_notes": "notes",
 }
 _DEFAULT_STRATEGY_NAME = "canon"
+_DEFAULT_CHAT_STRATEGY_NAME = "chat"
 
 
 class HindsightConfig(BaseSettings):
@@ -248,6 +253,10 @@ class HindsightConfig(BaseSettings):
         default_factory=lambda: dict(_DEFAULT_DOCTYPE_STRATEGIES),
     )
     default_strategy: str = Field(default=_DEFAULT_STRATEGY_NAME)
+    # Strategy name used when retaining chat conversation turns.
+    # Names an entry in `strategies`; defaults to the dedicated "chat" strategy
+    # (observations on), kept distinct from the document "notes" strategy.
+    chat_strategy: str = Field(default=_DEFAULT_CHAT_STRATEGY_NAME)
 
     def strategy_for(self, document_type: str | None) -> tuple[str, str, bool]:
         """Resolve a document_type tag value to (strategy_name, extraction_mode,
@@ -331,8 +340,8 @@ def build_settings(config_path: Path | str | None) -> Settings:
             settings_cls: type[BaseSettings],
             init_settings: PydanticBaseSettingsSource,
             env_settings: PydanticBaseSettingsSource,
-            dotenv_settings: PydanticBaseSettingsSource,  # noqa: ARG003
-            file_secret_settings: PydanticBaseSettingsSource,  # noqa: ARG003
+            dotenv_settings: PydanticBaseSettingsSource,
+            file_secret_settings: PydanticBaseSettingsSource,
         ) -> tuple[PydanticBaseSettingsSource, ...]:
             # Precedence: init > env > TOML. (No .env dotenv source — removed.)
             return (

@@ -142,3 +142,49 @@ async def test_delete_forwards_document_id_list(cfg) -> None:
     wrapper = HindsightClientWrapper(cfg, client_factory=lambda _u: fake)
     await wrapper.delete("doc-7")
     assert fake.calls == [("adelete_documents", "bibliophage", ["doc-7"])]
+
+
+# ---- task 10.1: retain a chat conversation turn (no python-server doc) -----
+
+
+@pytest.mark.unit
+async def test_retain_chat_turn_forwards_chat_strategy(cfg) -> None:
+    # A chat turn is retained like any content, under the configured chat
+    # strategy, keyed by a chat-memory id that is NOT a python-server document
+    # id. The wrapper still forwards bank_id, content, id and strategy.
+    fake = FakeHindsight()
+    wrapper = HindsightClientWrapper(cfg, client_factory=lambda _u: fake)
+    await wrapper.retain(
+        "chat:abc123",
+        "user: what is a grapple?\nassistant: ...",
+        strategy="chat",
+    )
+    assert fake.calls == [
+        (
+            "aretain",
+            "bibliophage",
+            "user: what is a grapple?\nassistant: ...",
+            "chat:abc123",
+            "chat",
+        ),
+    ]
+
+
+@pytest.mark.unit
+async def test_retain_chat_turn_synthesizes_chat_id_and_uses_chat_strategy(
+    cfg,
+) -> None:
+    # retain_chat_turn keys the memory by a synthesized chat:<uuid> id (no
+    # python-server document owns it) and retains under the configured chat
+    # strategy. It returns the synthesized id.
+    fake = FakeHindsight()
+    wrapper = HindsightClientWrapper(cfg, client_factory=lambda _u: fake)
+    returned = await wrapper.retain_chat_turn("user: hi\nassistant: hello")
+    assert returned.startswith("chat:")
+    assert len(fake.calls) == 1
+    call = fake.calls[0]
+    assert call[0] == "aretain"
+    assert call[1] == "bibliophage"
+    assert call[2] == "user: hi\nassistant: hello"
+    assert call[3] == returned  # keyed by the synthesized id
+    assert call[4] == "chat"  # the configured chat strategy

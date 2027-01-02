@@ -47,11 +47,16 @@ class ChatServiceImplementation:
         # then decides whether it is actually used (vs search_similar).
         self._hindsight_config = get_settings().hindsight
         self._recall_adapter: HindsightRecallAdapter | None = None
+        # the chat path retains each completed turn as conversation
+        # memory via this client  if set to `enabled`. Built only when the
+        # sidecar is enabled; None means chat-memory retention is off.
+        self._chat_memory_client: HindsightClientWrapper | None = None
         if self._hindsight_config.enabled:
             self._recall_adapter = HindsightRecallAdapter(
                 HindsightClientWrapper(self._hindsight_config),
                 self.db,
             )
+            self._chat_memory_client = HindsightClientWrapper(self._hindsight_config)
         logger.info("Chat service initialised")
 
     async def stream_chat(
@@ -114,12 +119,19 @@ class ChatServiceImplementation:
                 ),
             )
 
-            # Stream tokens from LLM using astream
+            # Stream tokens from LLM using astream. We both accumulate each
+            # token (to retain the full reply as memory after DONE) and yield
+            # it; the loop can't be a comprehension because it also yields.
+            assistant_reply_parts: list[str] = []
             async for chunk in self.llm.chat_model.astream(messages):
-                # chunk.content contains the token text
+                # LangChain types message content as str | list; chat tokens
+                # are text, so coerce to str for both the retained memory and
+                # the (string) proto field.
+                token_text = str(chunk.content)
+                assistant_reply_parts.append(token_text)
                 token_chunk = api.ChatResponseChunk(
                     type=api.TOKEN,
-                    content=chunk.content,
+                    content=token_text,
                 )
                 yield token_chunk
 
@@ -132,6 +144,14 @@ class ChatServiceImplementation:
 
             logger.info("Chat streaming completed successfully")
 
+            # Retain this turn as conversation memory, after the
+            # response has completed. any failure is logged and
+            # swallowed
+            await self._retain_chat_turn(
+                user_message=request.message,
+                assistant_reply="".join(assistant_reply_parts),
+            )
+
         except Exception:
             logger.exception("Error during chat streaming")
             error_chunk = api.ChatResponseChunk(
@@ -139,6 +159,32 @@ class ChatServiceImplementation:
                 content="An error occurred while generating the response.",
             )
             yield error_chunk
+
+    async def _retain_chat_turn(
+        self,
+        *,
+        user_message: str,
+        assistant_reply: str,
+    ) -> None:
+        """Retain one completed chat turn as conversation memory.
+
+        One memory per turn: the user message and assistant reply are stored
+        together. No-op when the sidecar is disabled (the client is None).
+
+        TODO(review): one-memory-per-turn (user+assistant combined) and the
+        plain-text framing below are a first cut; revisit later 
+        """
+        if self._chat_memory_client is None:
+            return
+        content = f"User: {user_message}\nAssistant: {assistant_reply}"
+        try:
+            await self._chat_memory_client.retain_chat_turn(content)
+        except Exception:
+            logger.warning(
+                "Hindsight chat-memory retain failed; the chat response "
+                "completed normally. This turn was not stored as memory.",
+                exc_info=True,
+            )
 
     async def _fetch_context_documents(
         self,

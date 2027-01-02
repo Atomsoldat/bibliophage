@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from typing import Any
+from uuid import uuid4
 
 from bibliophage_server.config import HindsightConfig
 
@@ -88,6 +89,28 @@ class HindsightClientWrapper:
             document_id=document_id,
             strategy=strategy,
         )
+
+    async def retain_chat_turn(self, content: str) -> str:
+        """Retain one chat conversation turn as memory.
+
+        Unlike a document mirror, a chat turn is NOT owned by a python-server
+        document: it is keyed by a synthesized ``chat:<uuid>`` id (the proto's
+        ChatRequest carries no conversation id, so turns are append-only) and
+        retained under the configured chat strategy (observations on). Returns
+        the synthesized id.
+
+        TODO(review): per-turn uuid keying is append-only — revisit keying by a
+        real conversation id (so a turn can update/replace an earlier one) once
+        the chat proto carries a conversation/session id.
+        """
+        chat_id = f"chat:{uuid4()}"
+        await self._client.aretain(
+            self._config.bank_id,
+            content,
+            document_id=chat_id,
+            strategy=self._config.chat_strategy,
+        )
+        return chat_id
 
     async def recall(self, query: str, *, include_chunks: bool = True) -> Any:
         """Query recall, returning the raw RecallResponse.

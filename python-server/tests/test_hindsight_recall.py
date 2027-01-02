@@ -94,6 +94,76 @@ async def test_recall_drops_hits_for_missing_documents() -> None:
     assert [h.document_id for h in hits] == ["doc-ok"]
 
 
+# ---- task 10.7: chat-memory hits survive the orphan-drop ------------------
+
+
+@pytest.mark.unit
+async def test_recall_keeps_chat_memory_hits() -> None:
+    # A chat-memory hit (id shaped `chat:*`) is NOT owned by a python-server
+    # document, so get_document_by_id would return None. It must be KEPT, not
+    # dropped as an orphan, so conversation memory is returned alongside docs.
+    resp = _FakeResponse(
+        results=[
+            _FakeResult("chat:abc", "we agreed the boss is a lich", "chunk-c"),
+            _FakeResult("doc-ok", "rules text", "chunk-2"),
+        ],
+        chunks={
+            "chunk-c": _FakeChunkData("we agreed the boss is a lich"),
+            "chunk-2": _FakeChunkData("rules text"),
+        },
+    )
+    # The DB knows only doc-ok; it does NOT know chat:abc.
+    adapter = HindsightRecallAdapter(FakeWrapper(resp), FakeDb(existing_ids={"doc-ok"}))
+    hits = await adapter.recall("q")
+    ids = {h.document_id for h in hits}
+    assert ids == {"chat:abc", "doc-ok"}
+    chat_hit = next(h for h in hits if h.document_id == "chat:abc")
+    assert chat_hit.chunk_text == "we agreed the boss is a lich"
+
+
+@pytest.mark.unit
+async def test_recall_still_drops_deleted_document_hits_with_chat_present() -> None:
+    # A deleted-document orphan (non-chat id, absent from the DB) is still
+    # dropped even when chat memories are in the same result set.
+    resp = _FakeResponse(
+        results=[
+            _FakeResult("chat:xyz", "chat memory", "chunk-c"),
+            _FakeResult("doc-gone", "stale doc chunk", "chunk-9"),
+        ],
+        chunks={
+            "chunk-c": _FakeChunkData("chat memory"),
+            "chunk-9": _FakeChunkData("stale doc chunk"),
+        },
+    )
+    adapter = HindsightRecallAdapter(FakeWrapper(resp), FakeDb(existing_ids=set()))
+    hits = await adapter.recall("q")
+    assert [h.document_id for h in hits] == ["chat:xyz"]
+
+
+@pytest.mark.unit
+async def test_recall_keeps_derived_memory_with_no_document_id() -> None:
+    # Hindsight's extracted facts / observations / world memories are derived
+    # from ingested text and legitimately have document_id = None (they are not
+    # owned by any single document). These MUST be kept — they are the memory
+    # layer. Dropping them on a falsy document_id was the bug that made the
+    # agent unable to recall conversation facts even though retain worked.
+    resp = _FakeResponse(
+        results=[
+            _FakeResult(None, "User is Zarbustibal; assistant is Lysander", "chunk-w"),
+            _FakeResult("doc-ok", "rules text", "chunk-2"),
+        ],
+        chunks={
+            "chunk-w": _FakeChunkData("User is Zarbustibal; assistant is Lysander"),
+            "chunk-2": _FakeChunkData("rules text"),
+        },
+    )
+    adapter = HindsightRecallAdapter(FakeWrapper(resp), FakeDb(existing_ids={"doc-ok"}))
+    hits = await adapter.recall("who am I")
+    texts = {h.chunk_text for h in hits}
+    assert "User is Zarbustibal; assistant is Lysander" in texts
+    assert "rules text" in texts
+
+
 # ---- chat source selection ------------------------------------------------
 
 

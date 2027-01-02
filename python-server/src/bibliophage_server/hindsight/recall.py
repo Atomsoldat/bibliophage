@@ -14,6 +14,13 @@ from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 
+# Chat conversation memories are keyed by a synthesized id with
+# this prefix. They are not owned by any python-server document, so they are
+# recognized here by id shape and kept without a DB lookup, while genuine
+# deleted-document orphans (non-chat ids absent from the DB) are still dropped.
+_CHAT_MEMORY_ID_PREFIX = "chat:"
+_CHAT_MEMORY_DOCUMENT_NAME = "Conversation memory"
+
 
 @dataclass(frozen=True)
 class RecallHit:
@@ -44,19 +51,7 @@ class HindsightRecallAdapter:
         hits: list[RecallHit] = []
         for result in response.results:
             document_id = getattr(result, "document_id", None)
-            if not document_id:
-                continue
-            doc = await self._db.get_document_by_id(document_id)
-            if not doc:
-                # Mirror lags an authoritative delete; drop the orphan hit.
-                logger.debug(
-                    "Dropping recall hit for missing document %s",
-                    document_id,
-                )
-                continue
 
-            # Prefer the verbatim chunk text (chunks mode); fall back to the
-            # result's own text if the chunk map lacks the id.
             chunk_id = getattr(result, "chunk_id", None)
             chunk_data = chunks.get(chunk_id) if chunk_id else None
             chunk_text = (
@@ -64,6 +59,32 @@ class HindsightRecallAdapter:
                 if chunk_data is not None
                 else getattr(result, "text", "")
             )
+
+            # Non-document memory: Hindsight's extracted facts / observations /
+            # world memories have document_id = None (derived, not owned by any
+            # one document), and chat conversation turns carry a synthesized
+            # `chat:` id. Both are the memory layer and must be kept
+            # without a DB lookup. 
+            if not document_id or document_id.startswith(_CHAT_MEMORY_ID_PREFIX):
+                hits.append(
+                    RecallHit(
+                        document_id=document_id or "",
+                        chunk_text=chunk_text,
+                        chunk_id=chunk_id,
+                        document_name=_CHAT_MEMORY_DOCUMENT_NAME,
+                    ),
+                )
+                continue
+
+            # A real python-server document id: resolve it, dropping only a
+            # genuine orphan (mirror lagging an authoritative delete).
+            doc = await self._db.get_document_by_id(document_id)
+            if not doc:
+                logger.debug(
+                    "Dropping recall hit for missing document %s",
+                    document_id,
+                )
+                continue
 
             hits.append(
                 RecallHit(

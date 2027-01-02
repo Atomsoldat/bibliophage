@@ -25,7 +25,7 @@ def test_build_context_prompt_preserves_supplied_order():
         DocumentContext(id="2", name="Alpha Doc", content="alpha content"),
     ]
 
-    prompt = client._build_context_prompt(docs)  # noqa: SLF001
+    prompt = client._build_context_prompt(docs)
 
     assert prompt.index("Zeta Doc") < prompt.index("Alpha Doc")
 
@@ -35,7 +35,7 @@ def test_build_context_prompt_has_no_authority_label():
     client = _bare_client()
     docs = [DocumentContext(id="1", name="My Doc", content="some content")]
 
-    prompt = client._build_context_prompt(docs)  # noqa: SLF001
+    prompt = client._build_context_prompt(docs)
 
     assert prompt == "--- Source: My Doc ---\nsome content\n"
     for label in (

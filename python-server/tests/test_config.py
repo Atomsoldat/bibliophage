@@ -177,11 +177,11 @@ def test_hindsight_defaults_when_section_absent(tmp_path) -> None:
 def test_hindsight_strategy_for_resolves_document_type() -> None:
     hs = HindsightConfig()
     # canon ("rules"): verbatim text, NO observation/consolidation.
-    name, mode, obs = hs.strategy_for("rules")
+    _name, mode, obs = hs.strategy_for("rules")
     assert mode == "verbatim"
     assert obs is False
     # notes ("campaign_notes"): concise distillation WITH observations.
-    name, mode, obs = hs.strategy_for("campaign_notes")
+    _name, mode, obs = hs.strategy_for("campaign_notes")
     assert mode == "concise"
     assert obs is True
     # unknown / absent -> default strategy (conservative: verbatim, obs off).
@@ -268,3 +268,50 @@ def test_hindsight_env_prefix_is_hindsight(monkeypatch) -> None:
     monkeypatch.setenv("HINDSIGHT__PORT", "9999")
     hs = HindsightConfig()
     assert hs.port == 9999
+
+
+# ---- task 10.4: dedicated chat-memory strategy ----------------------------
+
+
+@pytest.mark.unit
+def test_hindsight_has_chat_strategy_field() -> None:
+    # A dedicated chat-memory strategy name lets chat turns be tuned
+    # independently of the document "notes" strategy.
+    assert "chat_strategy" in HindsightConfig.model_fields
+
+
+@pytest.mark.unit
+def test_hindsight_chat_strategy_resolves_observations_on() -> None:
+    # The chat strategy is a real configured strategy (so ensure_bank sends it)
+    # and, by default, runs with observations ON so conversation memory feeds
+    # Hindsight's memory layer.
+    hs = HindsightConfig()
+    name = hs.chat_strategy
+    assert name in hs.strategies, "chat_strategy must name a configured strategy"
+    strat = hs.strategies[name]
+    assert strat.enable_observations is True
+
+
+@pytest.mark.unit
+def test_hindsight_chat_strategy_is_distinct_from_notes() -> None:
+    # Dedicated chat strategy: chat turns are NOT forced to share the document
+    # "notes" strategy, so either can be tuned without affecting the other.
+    hs = HindsightConfig()
+    assert hs.chat_strategy != "notes"
+
+
+@pytest.mark.unit
+def test_hindsight_chat_strategy_overridable_from_toml(tmp_path) -> None:
+    toml = tmp_path / "bibliophage.toml"
+    toml.write_text(
+        "[hindsight]\n"
+        "enabled = true\n"
+        'chat_strategy = "banter"\n'
+        "\n"
+        "[hindsight.strategies.banter]\n"
+        'extraction_mode = "concise"\n'
+        "enable_observations = true\n",
+    )
+    hs = build_settings(config_path=toml).hindsight
+    assert hs.chat_strategy == "banter"
+    assert hs.strategies["banter"].enable_observations is True
