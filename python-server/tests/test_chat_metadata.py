@@ -143,15 +143,14 @@ def test_memory_hit_prompt_uses_final_score_not_zero_similarity() -> None:
     )
     system = messages[0].content
     assert "The user prefers to be addressed as Zarbustibal." in system
-    # Real score surfaced, NOT 0%.
-    assert "91% relevant" in system
-    assert "0% relevant" not in system
-    # Memory framed as remembered context, not a document "From:".
+    # Memory framed as remembered context, not a document "From:", with no
+    # relevance percentage (recall and pgvector scores aren't comparable).
     assert "Remembered from earlier" in system
+    assert "relevant" not in system
 
 
 @pytest.mark.unit
-def test_document_hit_prompt_uses_final_score_when_present() -> None:
+def test_document_hit_prompt_labels_source_without_percentage() -> None:
     svc = _svc()
     chunk = RetrievedChunkInfo(
         chunk_id="c1",
@@ -170,12 +169,12 @@ def test_document_hit_prompt_uses_final_score_when_present() -> None:
         system_prompt=None,
     )
     system = messages[0].content
-    assert "From: Player's Handbook (77% relevant)" in system
+    assert "From: Player's Handbook" in system
+    assert "relevant" not in system
 
 
 @pytest.mark.unit
-def test_pgvector_hit_prompt_still_uses_similarity() -> None:
-    # Fallback chunks (no scores) keep using the legacy similarity value.
+def test_pgvector_hit_prompt_labels_source_without_percentage() -> None:
     svc = _svc()
     chunk = RetrievedChunkInfo(
         chunk_id="c1",
@@ -191,4 +190,5 @@ def test_pgvector_hit_prompt_still_uses_similarity() -> None:
         conversation_history=[],
         system_prompt=None,
     )
-    assert "From: Doc (64% relevant)" in messages[0].content
+    assert "From: Doc" in messages[0].content
+    assert "relevant" not in messages[0].content
