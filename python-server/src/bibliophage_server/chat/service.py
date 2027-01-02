@@ -7,6 +7,8 @@ Uses LangChain's streaming API for token-by-token responses.
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
+from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
@@ -16,7 +18,7 @@ from bibliophage_server.config import get_settings
 from bibliophage_server.db.postgres_db import get_postgres_db
 from bibliophage_server.embeddings.model import embed_query
 from bibliophage_server.hindsight.client import HindsightClientWrapper
-from bibliophage_server.hindsight.recall import HindsightRecallAdapter
+from bibliophage_server.hindsight.recall import HindsightRecallAdapter, RecallScores
 
 logger = logging.getLogger(__name__)
 
@@ -26,13 +28,24 @@ DEFAULT_RETRIEVAL_TOP_K = 5
 
 @dataclass
 class RetrievedChunkInfo:
-    """Information about a chunk retrieved via vector search."""
+    """Information about a chunk retrieved via vector search.
+
+    The surface-recall-transparency detail fields (scores, tags, document_type,
+    is_memory, why_matched) are populated only on the Hindsight recall path; the
+    pgvector fallback leaves them at their empty defaults, which renders as the
+    minimal view.
+    """
 
     chunk_id: str
     document_id: str
     document_name: str
     content: str
     similarity: float
+    scores: RecallScores | None = None
+    tags: list[dict[str, Any]] = dataclass_field(default_factory=list)
+    document_type: str | None = None
+    is_memory: bool = False
+    why_matched: str | None = None
 
 
 class ChatServiceImplementation:
@@ -84,6 +97,7 @@ class ChatServiceImplementation:
 
             # Perform vector search if auto-retrieval is enabled (default: True)
             retrieved_chunks: list[RetrievedChunkInfo] = []
+            dropped_hits: dict[str, int] = {}
             enable_auto_retrieval = (
                 request.enable_auto_retrieval
                 if request.HasField("enable_auto_retrieval")
@@ -95,7 +109,7 @@ class ChatServiceImplementation:
                     if request.HasField("retrieval_top_k")
                     else DEFAULT_RETRIEVAL_TOP_K
                 )
-                retrieved_chunks = await self._retrieve_chunks(
+                retrieved_chunks, dropped_hits = await self._retrieve_chunks(
                     query=request.message,
                     top_k=top_k,
                 )
@@ -105,7 +119,7 @@ class ChatServiceImplementation:
 
             # Send metadata chunk first (before tokens)
             metadata_chunk = self._build_metadata_chunk(
-                context_documents, retrieved_chunks
+                context_documents, retrieved_chunks, dropped_hits
             )
             yield metadata_chunk
 
@@ -214,37 +228,46 @@ class ChatServiceImplementation:
         self,
         query: str,
         top_k: int,
-    ) -> list[RetrievedChunkInfo]:
-        """Select the retrieval source and return context chunks.
+    ) -> tuple[list[RetrievedChunkInfo], dict[str, int]]:
+        """Select the retrieval source and return (chunks, drop-counts).
 
         When Hindsight recall is the configured source, query it and map its
-        hits to RetrievedChunkInfo; on any failure (e.g. unreachable sidecar)
-        fall back to the existing pgvector search_similar. When not selected,
-        use search_similar directly (the default-safe path).
+        hits (with inspection detail) to RetrievedChunkInfo, returning its
+        per-reason drop counts; on any failure (e.g. unreachable sidecar) fall
+        back to the existing pgvector search_similar. When not selected, use
+        search_similar directly (the default-safe path). The fallback path
+        reports no drops (empty dict), which renders as the minimal view.
         """
         if self._hindsight_config.chat_retrieval and self._recall_adapter is not None:
             try:
-                hits = await self._recall_adapter.recall(query)
+                outcome = await self._recall_adapter.recall(query)
             except Exception:
                 logger.warning(
                     "Hindsight recall failed; falling back to pgvector search_similar.",
                     exc_info=True,
                 )
             else:
-                return [
+                chunks = [
                     RetrievedChunkInfo(
                         chunk_id=hit.chunk_id or "",
                         document_id=hit.document_id,
                         document_name=hit.document_name,
                         content=hit.chunk_text,
-                        # Hindsight uses its own fused scoring; expose 0.0 as a
-                        # neutral placeholder since the metadata field is
-                        # informational only.
+                        # Hindsight uses its own fused scoring; the legacy
+                        # `similarity` stays a neutral 0.0 — the real per-stage
+                        # scores ride on `scores` below.
                         similarity=0.0,
+                        scores=hit.scores,
+                        tags=hit.tags,
+                        document_type=hit.document_type,
+                        is_memory=hit.is_memory,
+                        why_matched=hit.why_matched,
                     )
-                    for hit in hits
+                    for hit in outcome
                 ]
-        return await self._fetch_retrieved_chunks(query=query, top_k=top_k)
+                return chunks, dict(outcome.drops)
+        fallback = await self._fetch_retrieved_chunks(query=query, top_k=top_k)
+        return fallback, {}
 
     async def _fetch_retrieved_chunks(
         self,
@@ -291,8 +314,15 @@ class ChatServiceImplementation:
         self,
         context_documents: list[DocumentContext],
         retrieved_chunks: list[RetrievedChunkInfo],
+        dropped_hits: dict[str, int] | None = None,
     ) -> api.ChatResponseChunk:
-        """Build metadata chunk with context document and retrieved chunk info."""
+        """Build metadata chunk with context document and retrieved chunk info.
+
+        Populates the surface-recall-transparency fields (per-hit scores/tags/
+        why-matched + the drop summary) when present; a chunk that lacks them
+        (pgvector fallback) renders with only the legacy fields, and an empty
+        `dropped_hits` yields no drop summary.
+        """
         metadata = api.ChunkMetadata(
             model=self.llm.model,
             context_documents=[
@@ -303,14 +333,11 @@ class ChatServiceImplementation:
                 for doc in context_documents
             ],
             retrieved_chunks=[
-                api.RetrievedChunk(
-                    chunk_id=chunk.chunk_id,
-                    document_id=chunk.document_id,
-                    document_name=chunk.document_name,
-                    content=chunk.content,
-                    similarity=chunk.similarity,
-                )
-                for chunk in retrieved_chunks
+                self._build_retrieved_chunk(chunk) for chunk in retrieved_chunks
+            ],
+            dropped_hits=[
+                api.DroppedHitSummary(reason=reason, count=count)
+                for reason, count in (dropped_hits or {}).items()
             ],
         )
 
@@ -319,6 +346,45 @@ class ChatServiceImplementation:
             content="",
             metadata=metadata,
         )
+
+    @staticmethod
+    def _build_retrieved_chunk(chunk: RetrievedChunkInfo) -> api.RetrievedChunk:
+        """Map one RetrievedChunkInfo to the proto, setting optional detail
+        fields only when present so absent detail stays unset (minimal view).
+        """
+        rc = api.RetrievedChunk(
+            chunk_id=chunk.chunk_id,
+            document_id=chunk.document_id,
+            document_name=chunk.document_name,
+            content=chunk.content,
+            similarity=chunk.similarity,
+        )
+        if chunk.scores is not None:
+            s = chunk.scores
+            if s.final is not None:
+                rc.score_final = s.final
+            if s.reranker is not None:
+                rc.score_reranker = s.reranker
+            if s.semantic is not None:
+                rc.score_semantic = s.semantic
+            if s.keyword is not None:
+                rc.score_keyword = s.keyword
+        if chunk.why_matched is not None:
+            rc.why_matched = chunk.why_matched
+        if chunk.document_type is not None:
+            rc.document_type = chunk.document_type
+        # is_memory is only meaningful on the recall path; set it for recall
+        # hits (memory or document), leave unset for fallback chunks.
+        if chunk.is_memory or chunk.scores is not None:
+            rc.is_memory = chunk.is_memory
+        for tag in chunk.tags:
+            rc.document_tags.append(
+                api.RetrievedChunkTag(
+                    name=tag.get("name", ""),
+                    values=list(tag.get("values", [])),
+                ),
+            )
+        return rc
 
     def _build_llm_messages(
         self,
@@ -347,11 +413,13 @@ class ChatServiceImplementation:
         if retrieved_chunks:
             excerpts = []
             for chunk in retrieved_chunks:
-                relevance_pct = int(chunk.similarity * 100)
-                excerpts.append(
-                    f"--- From: {chunk.document_name} ({relevance_pct}% relevant) ---\n"
-                    f"{chunk.content}",
-                )
+                if chunk.is_memory:
+                    # Memory hits are not documents; frame them as remembered
+                    # context so the model treats them as known facts.
+                    header = "--- Remembered from earlier ---"
+                else:
+                    header = f"--- From: {chunk.document_name} ---"
+                excerpts.append(f"{header}\n{chunk.content}")
             system_prompt += (
                 "\n\n=== RELEVANT EXCERPTS (Auto-Retrieved) ===\n"
                 + "\n\n".join(excerpts)

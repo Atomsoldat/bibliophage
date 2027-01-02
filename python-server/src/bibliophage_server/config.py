@@ -261,7 +261,7 @@ class HindsightRecallLocal(BaseSettings):
     """bibliophage-side recall guard (NOT a Hindsight parameter).
 
     ``max_hits`` caps how many mapped hits the adapter keeps after recall
-    returns; hindsight does not offer this out of the box 
+    returns; hindsight does not offer this out of the box
     (it fuses arms and returns by token budget, not a post-fusion top-N). We try to transparently
     pass through hindsight's configuration otherwise, so this bit is separate.
     """

@@ -12,6 +12,9 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from typing import Any
+
+from bibliophage_server.hindsight.reindex import _document_type_from_db_tags
 
 logger = logging.getLogger(__name__)
 
@@ -30,13 +33,75 @@ DROP_MISSING_DOCUMENT = "missing_document"
 
 
 @dataclass(frozen=True)
+class RecallScores:
+    """Per-stage recall scores for one hit (surface-recall-transparency).
+
+    `final` is the ranking value; the arm scores are present only for the arm
+    that surfaced the hit. Mirrors the installed client's `RecallScores`
+    (`hindsight_client_api.models.recall_result`) but is our own stable shape so
+    the adapter does not leak the client type to the chat layer.
+    """
+
+    final: float | None = None
+    reranker: float | None = None
+    semantic: float | None = None
+    keyword: float | None = None
+
+
+def _scores_from(result: Any) -> RecallScores | None:
+    """Copy the result's scores into our shape, or None if it has none."""
+    raw = getattr(result, "scores", None)
+    if raw is None:
+        return None
+    return RecallScores(
+        final=getattr(raw, "final", None),
+        reranker=getattr(raw, "reranker", None),
+        semantic=getattr(raw, "semantic", None),
+        keyword=getattr(raw, "keyword", None),
+    )
+
+
+def _why_matched(scores: RecallScores | None) -> str | None:
+    """Derive a short why-matched note from which scores are present.
+
+    No extra Hindsight call — purely a reading of the score shape. Returns None
+    when there is nothing to say (no scores at all).
+    """
+    if scores is None:
+        return None
+    parts: list[str] = []
+    if scores.semantic is not None:
+        parts.append("matched on meaning")
+    if scores.keyword is not None:
+        parts.append("matched on keywords")
+    # Reranker present (and no arm note) -> it survived reranking; mention rank.
+    if scores.reranker is not None and not parts:
+        parts.append("top-ranked by reranker")
+    if not parts:
+        return None
+    return "; ".join(parts)
+
+
+@dataclass(frozen=True)
 class RecallHit:
-    """A recall hit resolved to an owning python-server document."""
+    """A recall hit resolved to an owning python-server document.
+
+    The surface-recall-transparency fields (`scores`, `tags`, `document_type`,
+    `is_memory`, `why_matched`) are inspection detail; all are optional so a hit
+    lacking them still carries its id/text/name.
+    """
 
     document_id: str
     chunk_text: str
     chunk_id: str | None
     document_name: str
+    scores: RecallScores | None = None
+    # Owning document's enriched tags: [{"name": str, "values": [str, ...]}].
+    # Empty for memory hits.
+    tags: list[dict[str, Any]] = field(default_factory=list)
+    document_type: str | None = None
+    is_memory: bool = False
+    why_matched: str | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +154,7 @@ class HindsightRecallAdapter:
                 if chunk_data is not None
                 else getattr(result, "text", "")
             )
+            scores = _scores_from(result)
 
             # Non-document memory: Hindsight's extracted facts / observations /
             # world memories have document_id = None (derived, not owned by any
@@ -102,6 +168,9 @@ class HindsightRecallAdapter:
                         chunk_text=chunk_text,
                         chunk_id=chunk_id,
                         document_name=_CHAT_MEMORY_DOCUMENT_NAME,
+                        scores=scores,
+                        is_memory=True,
+                        why_matched=_why_matched(scores),
                     ),
                 )
                 continue
@@ -117,12 +186,20 @@ class HindsightRecallAdapter:
                 drops[DROP_MISSING_DOCUMENT] = drops.get(DROP_MISSING_DOCUMENT, 0) + 1
                 continue
 
+            # Reuse the existing DB-tag extractor so document_type stays one
+            # definition; the enriched tags list rides along as inspection data.
+            doc_tags = doc.get("tags", []) or []
             hits.append(
                 RecallHit(
                     document_id=document_id,
                     chunk_text=chunk_text,
                     chunk_id=chunk_id,
                     document_name=doc["title"],
+                    scores=scores,
+                    tags=doc_tags,
+                    document_type=_document_type_from_db_tags(doc_tags),
+                    is_memory=False,
+                    why_matched=_why_matched(scores),
                 ),
             )
 

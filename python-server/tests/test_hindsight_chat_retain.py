@@ -78,7 +78,7 @@ def _make_service(cfg, chat_client, tokens):
 
     svc._build_llm_messages = _build_messages
 
-    def _build_metadata_chunk(_docs, _chunks):
+    def _build_metadata_chunk(_docs, _chunks, _dropped=None):
         return api.ChatResponseChunk(type=api.METADATA, content="")
 
     svc._build_metadata_chunk = _build_metadata_chunk

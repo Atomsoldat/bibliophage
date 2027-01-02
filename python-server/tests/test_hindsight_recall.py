@@ -20,12 +20,20 @@ class _FakeChunkData:
         self.text = text
 
 
+class _FakeScores:
+    def __init__(self, final=None, reranker=None, semantic=None, keyword=None) -> None:
+        self.final = final
+        self.reranker = reranker
+        self.semantic = semantic
+        self.keyword = keyword
+
+
 class _FakeResult:
-    def __init__(self, document_id, text, chunk_id) -> None:
+    def __init__(self, document_id, text, chunk_id, scores=None) -> None:
         self.document_id = document_id
         self.text = text
         self.chunk_id = chunk_id
-        self.scores = None
+        self.scores = scores
 
 
 class _FakeResponse:
@@ -48,12 +56,18 @@ class FakeWrapper:
 
 
 class FakeDb:
-    def __init__(self, existing_ids) -> None:
+    def __init__(self, existing_ids, tags_by_id=None) -> None:
         self._existing = set(existing_ids)
+        # document_id -> enriched tags list [{"name", "values"}]
+        self._tags = tags_by_id or {}
 
     async def get_document_by_id(self, document_id):
         if document_id in self._existing:
-            return {"document_id": document_id, "title": f"Doc {document_id}"}
+            return {
+                "document_id": document_id,
+                "title": f"Doc {document_id}",
+                "tags": self._tags.get(document_id, []),
+            }
         return None
 
 
@@ -232,6 +246,74 @@ async def test_recall_no_cap_when_max_hits_unset() -> None:
     assert out.drops.get("over_max_hits", 0) == 0
 
 
+# ---- surface-recall-transparency: per-hit inspection detail --------------
+
+
+@pytest.mark.unit
+async def test_document_hit_carries_scores_tags_document_type_and_why() -> None:
+    scores = _FakeScores(final=0.82, reranker=0.82, semantic=0.6)
+    resp = _FakeResponse(
+        results=[_FakeResult("doc-1", "rules text", "chunk-1", scores=scores)],
+        chunks={"chunk-1": _FakeChunkData("rules text")},
+    )
+    db = FakeDb(
+        existing_ids={"doc-1"},
+        tags_by_id={
+            "doc-1": [
+                {"name": "document_type", "values": ["rules"]},
+                {"name": "genre", "values": ["fantasy", "comedy"]},
+            ],
+        },
+    )
+    adapter = HindsightRecallAdapter(FakeWrapper(resp), db)
+    hit = next(iter(await adapter.recall("q")))
+
+    assert hit.scores is not None
+    assert hit.scores.final == 0.82
+    assert hit.scores.semantic == 0.6
+    assert hit.scores.keyword is None
+    assert hit.is_memory is False
+    assert hit.document_type == "rules"
+    # tags carried through as the enriched [{"name","values"}] shape
+    names = {t["name"] for t in hit.tags}
+    assert names == {"document_type", "genre"}
+    # why_matched is derived from which scores are present (non-empty note)
+    assert hit.why_matched
+    assert isinstance(hit.why_matched, str)
+
+
+@pytest.mark.unit
+async def test_memory_hit_is_flagged_not_document() -> None:
+    # A derived-memory hit (document_id None) is kept, marked is_memory, and
+    # carries no document tags / document_type.
+    resp = _FakeResponse(
+        results=[_FakeResult(None, "a fact", "chunk-m", scores=_FakeScores(final=0.5))],
+        chunks={"chunk-m": _FakeChunkData("a fact")},
+    )
+    adapter = HindsightRecallAdapter(FakeWrapper(resp), FakeDb(existing_ids=set()))
+    hit = next(iter(await adapter.recall("q")))
+    assert hit.is_memory is True
+    assert hit.document_type is None
+    assert hit.tags == []
+    assert hit.scores is not None and hit.scores.final == 0.5
+
+
+@pytest.mark.unit
+async def test_hit_without_scores_degrades_gracefully() -> None:
+    # No scores object on the result -> hit.scores is None, why_matched is None,
+    # and the hit still resolves with its content.
+    resp = _FakeResponse(
+        results=[_FakeResult("doc-1", "text", "chunk-1", scores=None)],
+        chunks={"chunk-1": _FakeChunkData("text")},
+    )
+    adapter = HindsightRecallAdapter(FakeWrapper(resp), FakeDb(existing_ids={"doc-1"}))
+    hit = next(iter(await adapter.recall("q")))
+    assert hit.scores is None
+    assert hit.why_matched is None
+    assert hit.chunk_text == "text"
+    assert hit.is_memory is False
+
+
 # ---- chat source selection ------------------------------------------------
 
 
@@ -251,9 +333,10 @@ async def test_chat_uses_search_similar_when_chat_retrieval_off(monkeypatch) -> 
         return []
 
     svc._fetch_retrieved_chunks = fake_fetch
-    out = await svc._retrieve_chunks(query="q", top_k=5)
+    chunks, drops = await svc._retrieve_chunks(query="q", top_k=5)
     assert called["search_similar"] is True
-    assert out == []
+    assert chunks == []
+    assert drops == {}  # fallback path reports no drops
 
 
 @pytest.mark.unit
@@ -278,11 +361,12 @@ async def test_chat_uses_recall_when_chat_retrieval_on() -> None:
         raise AssertionError("search_similar should not be called when recall is on")
 
     svc._fetch_retrieved_chunks = fail_fetch
-    out = await svc._retrieve_chunks(query="q", top_k=5)
-    assert len(out) == 1
-    assert isinstance(out[0], RetrievedChunkInfo)
-    assert out[0].document_id == "doc-1"
-    assert out[0].content == "chunk text"
+    chunks, drops = await svc._retrieve_chunks(query="q", top_k=5)
+    assert len(chunks) == 1
+    assert isinstance(chunks[0], RetrievedChunkInfo)
+    assert chunks[0].document_id == "doc-1"
+    assert chunks[0].content == "chunk text"
+    assert drops == {}  # nothing dropped in this fixture
 
 
 @pytest.mark.unit
@@ -306,6 +390,7 @@ async def test_chat_falls_back_to_search_similar_when_sidecar_unreachable() -> N
         return []
 
     svc._fetch_retrieved_chunks = fake_fetch
-    out = await svc._retrieve_chunks(query="q", top_k=5)
+    chunks, drops = await svc._retrieve_chunks(query="q", top_k=5)
     assert called["search_similar"] is True
-    assert out == []
+    assert chunks == []
+    assert drops == {}
