@@ -5,11 +5,19 @@ test *args:
 # start the vite dev server
 dev:
     yarn dev
+dev:
+    yarn api
 
-# lint
-lint:
+# lint: style linter + type checker (type-checking counts as linting here)
+lint: linter types
+
+linter:
     yarn lint
 
-# type-check + production build
+# type-check the whole project (vue-tsc)
+types:
+    yarn type-check
+
+# production build (bundle only; run `just types` for type-checking)
 build:
     yarn build

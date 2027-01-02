@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "NODE_OPTIONS=--no-experimental-webstorage vite",
     "api": "protoc --proto_path=../api --es_out ./src --es_opt target=ts --connect-es_out ./src --connect-es_opt target=ts ../api/bibliophage/v1alpha3/*.proto",
-    "build": "vue-tsc -b && vite build",
+    "build": "vite build",
+    "type-check": "vue-tsc -b",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
