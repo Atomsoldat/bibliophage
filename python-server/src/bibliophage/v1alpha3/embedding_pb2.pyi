@@ -91,7 +91,7 @@ class EmbeddingStatus(_message.Message):
     total_chunks: int
     embedding_model: str
     vector_collection: str
-    def __init__(self, is_embedded: bool = ..., embeddings_current: bool = ..., embedded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., total_chunks: _Optional[int] = ..., embedding_model: _Optional[str] = ..., vector_collection: _Optional[str] = ...) -> None: ...
+    def __init__(self, is_embedded: _Optional[bool] = ..., embeddings_current: _Optional[bool] = ..., embedded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., total_chunks: _Optional[int] = ..., embedding_model: _Optional[str] = ..., vector_collection: _Optional[str] = ...) -> None: ...
 
 class ChunkProposal(_message.Message):
     __slots__ = ("boundaries", "config", "statistics")
@@ -133,7 +133,7 @@ class ProposeChunksResponse(_message.Message):
     success: bool
     message: str
     proposal: ChunkProposal
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., proposal: _Optional[_Union[ChunkProposal, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., proposal: _Optional[_Union[ChunkProposal, _Mapping]] = ...) -> None: ...
 
 class EmbedDocumentRequest(_message.Message):
     __slots__ = ("document_id", "config", "desired_boundaries")
@@ -153,7 +153,7 @@ class EmbedDocumentResponse(_message.Message):
     success: bool
     message: str
     embedding_status: EmbeddingStatus
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., embedding_status: _Optional[_Union[EmbeddingStatus, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., embedding_status: _Optional[_Union[EmbeddingStatus, _Mapping]] = ...) -> None: ...
 
 class GetChunkBoundariesRequest(_message.Message):
     __slots__ = ("document_id",)
@@ -173,7 +173,7 @@ class GetChunkBoundariesResponse(_message.Message):
     boundaries: _containers.RepeatedCompositeFieldContainer[ChunkBoundary]
     config: ChunkingConfig
     embedding_status: EmbeddingStatus
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., boundaries: _Optional[_Iterable[_Union[ChunkBoundary, _Mapping]]] = ..., config: _Optional[_Union[ChunkingConfig, _Mapping]] = ..., embedding_status: _Optional[_Union[EmbeddingStatus, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., boundaries: _Optional[_Iterable[_Union[ChunkBoundary, _Mapping]]] = ..., config: _Optional[_Union[ChunkingConfig, _Mapping]] = ..., embedding_status: _Optional[_Union[EmbeddingStatus, _Mapping]] = ...) -> None: ...
 
 class DeleteEmbeddingsRequest(_message.Message):
     __slots__ = ("document_id",)
@@ -189,4 +189,4 @@ class DeleteEmbeddingsResponse(_message.Message):
     success: bool
     message: str
     chunks_deleted: int
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., chunks_deleted: _Optional[int] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., chunks_deleted: _Optional[int] = ...) -> None: ...

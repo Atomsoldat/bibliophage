@@ -54,7 +54,7 @@ class StoreTagResponse(_message.Message):
     success: bool
     message: str
     tag: Tag
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., tag: _Optional[_Union[Tag, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., tag: _Optional[_Union[Tag, _Mapping]] = ...) -> None: ...
 
 class GetTagRequest(_message.Message):
     __slots__ = ("id", "count_docs", "count_values")
@@ -64,7 +64,7 @@ class GetTagRequest(_message.Message):
     id: str
     count_docs: bool
     count_values: bool
-    def __init__(self, id: _Optional[str] = ..., count_docs: bool = ..., count_values: bool = ...) -> None: ...
+    def __init__(self, id: _Optional[str] = ..., count_docs: _Optional[bool] = ..., count_values: _Optional[bool] = ...) -> None: ...
 
 class GetTagResponse(_message.Message):
     __slots__ = ("success", "message", "tag")
@@ -74,7 +74,7 @@ class GetTagResponse(_message.Message):
     success: bool
     message: str
     tag: Tag
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., tag: _Optional[_Union[Tag, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., tag: _Optional[_Union[Tag, _Mapping]] = ...) -> None: ...
 
 class GetTagsRequest(_message.Message):
     __slots__ = ("name_filter", "count_docs", "count_values")
@@ -84,7 +84,7 @@ class GetTagsRequest(_message.Message):
     name_filter: str
     count_docs: bool
     count_values: bool
-    def __init__(self, name_filter: _Optional[str] = ..., count_docs: bool = ..., count_values: bool = ...) -> None: ...
+    def __init__(self, name_filter: _Optional[str] = ..., count_docs: _Optional[bool] = ..., count_values: _Optional[bool] = ...) -> None: ...
 
 class GetTagsResponse(_message.Message):
     __slots__ = ("success", "message", "tags")
@@ -94,7 +94,7 @@ class GetTagsResponse(_message.Message):
     success: bool
     message: str
     tags: _containers.RepeatedCompositeFieldContainer[Tag]
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., tags: _Optional[_Iterable[_Union[Tag, _Mapping]]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., tags: _Optional[_Iterable[_Union[Tag, _Mapping]]] = ...) -> None: ...
 
 class DeleteTagRequest(_message.Message):
     __slots__ = ("id",)
@@ -108,7 +108,7 @@ class DeleteTagResponse(_message.Message):
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     success: bool
     message: str
-    def __init__(self, success: bool = ..., message: _Optional[str] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ...) -> None: ...
 
 class RenameTagRequest(_message.Message):
     __slots__ = ("id", "name")
@@ -126,7 +126,7 @@ class RenameTagResponse(_message.Message):
     success: bool
     message: str
     tag: Tag
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., tag: _Optional[_Union[Tag, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., tag: _Optional[_Union[Tag, _Mapping]] = ...) -> None: ...
 
 class UpdateTagColourRequest(_message.Message):
     __slots__ = ("id", "colour")
@@ -144,7 +144,7 @@ class UpdateTagColourResponse(_message.Message):
     success: bool
     message: str
     tag: Tag
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., tag: _Optional[_Union[Tag, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., tag: _Optional[_Union[Tag, _Mapping]] = ...) -> None: ...
 
 class StoreTagValueRequest(_message.Message):
     __slots__ = ("tag_id", "tag_value")
@@ -162,7 +162,7 @@ class StoreTagValueResponse(_message.Message):
     success: bool
     message: str
     tag_value: TagValue
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., tag_value: _Optional[_Union[TagValue, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., tag_value: _Optional[_Union[TagValue, _Mapping]] = ...) -> None: ...
 
 class DeleteTagValueRequest(_message.Message):
     __slots__ = ("id",)
@@ -176,7 +176,7 @@ class DeleteTagValueResponse(_message.Message):
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     success: bool
     message: str
-    def __init__(self, success: bool = ..., message: _Optional[str] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ...) -> None: ...
 
 class RenameTagValueRequest(_message.Message):
     __slots__ = ("id", "name")
@@ -194,4 +194,4 @@ class RenameTagValueResponse(_message.Message):
     success: bool
     message: str
     tag_value: TagValue
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., tag_value: _Optional[_Union[TagValue, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., tag_value: _Optional[_Union[TagValue, _Mapping]] = ...) -> None: ...

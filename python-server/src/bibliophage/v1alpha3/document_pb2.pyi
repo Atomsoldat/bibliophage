@@ -96,7 +96,7 @@ class StoreDocumentResponse(_message.Message):
     success: bool
     message: str
     document: Document
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., document: _Optional[_Union[Document, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., document: _Optional[_Union[Document, _Mapping]] = ...) -> None: ...
 
 class GetDocumentRequest(_message.Message):
     __slots__ = ("id",)
@@ -112,7 +112,7 @@ class GetDocumentResponse(_message.Message):
     success: bool
     message: str
     document: Document
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., document: _Optional[_Union[Document, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., document: _Optional[_Union[Document, _Mapping]] = ...) -> None: ...
 
 class UpdateDocumentRequest(_message.Message):
     __slots__ = ("document",)
@@ -128,7 +128,7 @@ class UpdateDocumentResponse(_message.Message):
     success: bool
     message: str
     document: Document
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., document: _Optional[_Union[Document, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., document: _Optional[_Union[Document, _Mapping]] = ...) -> None: ...
 
 class SearchDocumentsRequest(_message.Message):
     __slots__ = ("filter", "page_size", "page_number", "sort_order")
@@ -156,7 +156,7 @@ class SearchDocumentsResponse(_message.Message):
     total_count: int
     page_number: int
     has_more: bool
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., matches: _Optional[_Iterable[_Union[DocumentListItem, _Mapping]]] = ..., total_count: _Optional[int] = ..., page_number: _Optional[int] = ..., has_more: bool = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., matches: _Optional[_Iterable[_Union[DocumentListItem, _Mapping]]] = ..., total_count: _Optional[int] = ..., page_number: _Optional[int] = ..., has_more: _Optional[bool] = ...) -> None: ...
 
 class DeleteDocumentRequest(_message.Message):
     __slots__ = ("id",)
@@ -170,4 +170,4 @@ class DeleteDocumentResponse(_message.Message):
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     success: bool
     message: str
-    def __init__(self, success: bool = ..., message: _Optional[str] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ...) -> None: ...

@@ -30,7 +30,7 @@ class Edge(_message.Message):
     directed: bool
     node_a: str
     node_b: str
-    def __init__(self, id: _Optional[str] = ..., relationship: _Optional[str] = ..., directed: bool = ..., node_a: _Optional[str] = ..., node_b: _Optional[str] = ...) -> None: ...
+    def __init__(self, id: _Optional[str] = ..., relationship: _Optional[str] = ..., directed: _Optional[bool] = ..., node_a: _Optional[str] = ..., node_b: _Optional[str] = ...) -> None: ...
 
 class CreateNodeRequest(_message.Message):
     __slots__ = ("type_id", "properties")
@@ -48,7 +48,7 @@ class CreateNodeResponse(_message.Message):
     success: bool
     message: str
     node: Node
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., node: _Optional[_Union[Node, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., node: _Optional[_Union[Node, _Mapping]] = ...) -> None: ...
 
 class CreateEdgeRequest(_message.Message):
     __slots__ = ("relationship", "directed", "source_node_id", "target_node_id")
@@ -60,7 +60,7 @@ class CreateEdgeRequest(_message.Message):
     directed: bool
     source_node_id: str
     target_node_id: str
-    def __init__(self, relationship: _Optional[str] = ..., directed: bool = ..., source_node_id: _Optional[str] = ..., target_node_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, relationship: _Optional[str] = ..., directed: _Optional[bool] = ..., source_node_id: _Optional[str] = ..., target_node_id: _Optional[str] = ...) -> None: ...
 
 class CreateEdgeResponse(_message.Message):
     __slots__ = ("success", "message", "edge")
@@ -70,7 +70,7 @@ class CreateEdgeResponse(_message.Message):
     success: bool
     message: str
     edge: Edge
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., edge: _Optional[_Union[Edge, _Mapping]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., edge: _Optional[_Union[Edge, _Mapping]] = ...) -> None: ...
 
 class DeleteNodeRequest(_message.Message):
     __slots__ = ("id",)
@@ -84,7 +84,7 @@ class DeleteNodeResponse(_message.Message):
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     success: bool
     message: str
-    def __init__(self, success: bool = ..., message: _Optional[str] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ...) -> None: ...
 
 class DeleteEdgeRequest(_message.Message):
     __slots__ = ("id",)
@@ -98,7 +98,7 @@ class DeleteEdgeResponse(_message.Message):
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     success: bool
     message: str
-    def __init__(self, success: bool = ..., message: _Optional[str] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ...) -> None: ...
 
 class GetNeighboursRequest(_message.Message):
     __slots__ = ("document_id",)
@@ -116,7 +116,7 @@ class GetNeighboursResponse(_message.Message):
     message: str
     neighbours: _containers.RepeatedCompositeFieldContainer[_document_pb2.DocumentListItem]
     edges: _containers.RepeatedCompositeFieldContainer[Edge]
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., neighbours: _Optional[_Iterable[_Union[_document_pb2.DocumentListItem, _Mapping]]] = ..., edges: _Optional[_Iterable[_Union[Edge, _Mapping]]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., neighbours: _Optional[_Iterable[_Union[_document_pb2.DocumentListItem, _Mapping]]] = ..., edges: _Optional[_Iterable[_Union[Edge, _Mapping]]] = ...) -> None: ...
 
 class ListEdgesRequest(_message.Message):
     __slots__ = ("document_ids",)
@@ -132,4 +132,4 @@ class ListEdgesResponse(_message.Message):
     success: bool
     message: str
     edges: _containers.RepeatedCompositeFieldContainer[Edge]
-    def __init__(self, success: bool = ..., message: _Optional[str] = ..., edges: _Optional[_Iterable[_Union[Edge, _Mapping]]] = ...) -> None: ...
+    def __init__(self, success: _Optional[bool] = ..., message: _Optional[str] = ..., edges: _Optional[_Iterable[_Union[Edge, _Mapping]]] = ...) -> None: ...
