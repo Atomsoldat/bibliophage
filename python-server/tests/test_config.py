@@ -315,3 +315,66 @@ def test_hindsight_chat_strategy_overridable_from_toml(tmp_path) -> None:
     hs = build_settings(config_path=toml).hindsight
     assert hs.chat_strategy == "banter"
     assert hs.strategies["banter"].enable_observations is True
+
+
+# ---- tune-hindsight-recall: [hindsight.recall] pass-through + local cap -----
+
+
+@pytest.mark.unit
+def test_hindsight_recall_defaults_are_sensible() -> None:
+    # Ships non-empty defaults: a score floor (abstain on low-confidence) and a
+    # kept-hit cap, rather than wide-open recall.
+    hs = HindsightConfig()
+    assert hs.recall is not None
+    # A score floor is set by default on one of the post-query stages.
+    floored = (
+        hs.recall.min_scores.final is not None
+        or hs.recall.min_scores.reranker is not None
+    )
+    assert floored, "a default score floor should ship"
+    # A default kept-hit cap bounds recall size.
+    assert hs.recall.local.max_hits is not None
+    assert hs.recall.local.max_hits > 0
+
+
+@pytest.mark.unit
+def test_hindsight_recall_passthrough_parses_from_toml(tmp_path) -> None:
+    toml = tmp_path / "bibliophage.toml"
+    toml.write_text(
+        "[hindsight]\n"
+        "enabled = true\n"
+        "\n"
+        "[hindsight.recall]\n"
+        "max_tokens = 2048\n"
+        'budget = "low"\n'
+        "max_chunk_tokens = 1024\n"
+        "\n"
+        "[hindsight.recall.min_scores]\n"
+        "final = 0.4\n"
+        "\n"
+        "[hindsight.recall.rerank]\n"
+        "prune = true\n"
+        "\n"
+        "[hindsight.recall.local]\n"
+        "max_hits = 7\n",
+    )
+    r = build_settings(config_path=toml).hindsight.recall
+    assert r.max_tokens == 2048
+    assert r.budget == "low"
+    assert r.max_chunk_tokens == 1024
+    assert r.min_scores.final == 0.4
+    assert r.rerank.prune is True
+    assert r.local.max_hits == 7
+
+
+@pytest.mark.unit
+def test_hindsight_recall_unset_passthrough_is_none() -> None:
+    # Fields the user does not set stay None so the client omits them and
+    # Hindsight's own defaults apply.
+    hs = HindsightConfig()
+    assert hs.recall.max_tokens is None
+    assert hs.recall.budget is None
+    assert hs.recall.types is None
+    # min_scores stages the default didn't set remain None.
+    assert hs.recall.min_scores.semantic is None
+    assert hs.recall.min_scores.keyword is None

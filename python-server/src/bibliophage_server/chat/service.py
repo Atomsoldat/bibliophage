@@ -55,6 +55,7 @@ class ChatServiceImplementation:
             self._recall_adapter = HindsightRecallAdapter(
                 HindsightClientWrapper(self._hindsight_config),
                 self.db,
+                max_hits=self._hindsight_config.recall.local.max_hits,
             )
             self._chat_memory_client = HindsightClientWrapper(self._hindsight_config)
         logger.info("Chat service initialised")

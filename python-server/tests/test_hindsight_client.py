@@ -60,6 +60,7 @@ class FakeHindsight:
 
     async def arecall(self, bank_id, query, *, include_chunks=False, **kwargs):
         self.calls.append(("arecall", bank_id, query, include_chunks))
+        self.last_recall_kwargs = kwargs
         return _FakeRecallResponse(
             results=[_FakeRecallResult("doc-1", "chunk text", "chunk-1")],
             chunks={"chunk-1": _FakeChunkData("chunk text")},
@@ -188,3 +189,64 @@ async def test_retain_chat_turn_synthesizes_chat_id_and_uses_chat_strategy(
     assert call[2] == "user: hi\nassistant: hello"
     assert call[3] == returned  # keyed by the synthesized id
     assert call[4] == "chat"  # the configured chat strategy
+
+
+# ---- tune-hindsight-recall: recall forwards configured params to arecall ----
+
+
+def _cfg_with_recall(**recall_kwargs):
+    from bibliophage_server.config import (
+        HindsightRecallConfig,
+    )
+
+    return HindsightConfig(
+        enabled=True,
+        bank_id="bibliophage",
+        recall=HindsightRecallConfig(**recall_kwargs),
+    )
+
+
+@pytest.mark.unit
+async def test_recall_forwards_set_params_and_omits_unset() -> None:
+    from bibliophage_server.config import HindsightMinScores, HindsightRerank
+
+    cfg = _cfg_with_recall(
+        max_tokens=2048,
+        budget="low",
+        min_scores=HindsightMinScores(final=0.4),  # reranker/semantic/keyword unset
+        rerank=HindsightRerank(prune=True),  # dedup unset
+        # max_chunk_tokens, types, prefer_observations left unset
+    )
+    fake = FakeHindsight()
+    wrapper = HindsightClientWrapper(cfg, client_factory=lambda _u: fake)
+    await wrapper.recall("a query", include_chunks=True)
+
+    kw = fake.last_recall_kwargs
+    # Set scalars forwarded.
+    assert kw["max_tokens"] == 2048
+    assert kw["budget"] == "low"
+    # Unset scalars omitted entirely (Hindsight's own default applies).
+    assert "max_chunk_tokens" not in kw
+    assert "types" not in kw
+    assert "prefer_observations" not in kw
+    # min_scores forwarded as a dict of only the set stages.
+    assert kw["min_scores"] == {"final": 0.4}
+    # rerank forwarded as a dict of only the set flags.
+    assert kw["rerank"] == {"prune": True}
+
+
+@pytest.mark.unit
+async def test_recall_omits_empty_min_scores_and_rerank() -> None:
+    from bibliophage_server.config import HindsightMinScores, HindsightRerank
+
+    # All-None min_scores / rerank must not be forwarded at all.
+    cfg = _cfg_with_recall(
+        min_scores=HindsightMinScores(),
+        rerank=HindsightRerank(),
+    )
+    fake = FakeHindsight()
+    wrapper = HindsightClientWrapper(cfg, client_factory=lambda _u: fake)
+    await wrapper.recall("q", include_chunks=True)
+    kw = fake.last_recall_kwargs
+    assert "min_scores" not in kw
+    assert "rerank" not in kw

@@ -123,6 +123,56 @@ chat_retrieval = true
 # reranker_api_base = ""
 # reranker_api_key = ""
 
+# --- Recall tuning ---------------------------------------------------------
+# Controls for what recall retrieves. Two layers:
+#   [hindsight.recall]        — Hindsight's own recall parameters, passed
+#                               straight through. Names mirror Hindsight's
+#                               arecall 1:1. A key left out uses Hindsight's own
+#                               default (the python-server omits it from the call).
+#   [hindsight.recall.local]  — bibliophage-side guard (NOT a Hindsight param).
+#
+# Sensible defaults are set in code, shown here: recall abstains
+# on low-confidence queries and is size-bounded, instead of running wide open.
+# Everything below is overridable/reversible — blank a value to restore
+# Hindsight's default for that parameter1.
+[hindsight.recall]
+# Token budget for fact results; chunk token cap; budget level ("low"/"mid"/
+# "high"); fact-type filter (world/experience/observation). Unset -> Hindsight
+# defaults (max_tokens 4096, max_chunk_tokens 8192, budget "mid", all types).
+# max_tokens = 4096
+# max_chunk_tokens = 8192
+# budget = "mid"
+# types = ["world", "experience", "observation"]
+# prefer_observations = true
+
+# Per-stage score floors that make recall drop weak matches (fix for
+# "ask about ice cream, get license text"). reranker/final are per-result
+# predicates; semantic/keyword are per-arm and do not guarantee a floor on fused results.
+# DEFAULT (in code): reranker = 0.15 — works because the built-in ONNX reranker
+# is a pointwise cross-encoder (0-1 scores). If you switch to a RANK-based
+# reranker, Hindsight rejects a reranker floor (400) — use `final` instead.
+# Raise to abstain more aggressively; remove both to disable flooring.
+[hindsight.recall.min_scores]
+reranker = 0.15
+# final = 0.5
+# semantic = 0.2
+# keyword = 0.0
+
+# Decision-model post-processing. prune drops results it judges unhelpful
+# (not just ranks them last); dedup drops near-duplicates. Left unset here
+# because prune can cost an extra decision-model request per recall — enable
+# if you want harder filtering than the score floor alone.
+# [hindsight.recall.rerank]
+# prune = true
+# dedup = true
+
+[hindsight.recall.local]
+# TODO: not sure whether this is too low, we should reevaluate this once we have some experience
+# Hard cap on how many hits bibliophage keeps after recall returns, regardless
+# of Hindsight; bounds how much context reaches the prompt. DEFAULT (in code): 12.
+# Blank to remove the cap (then only Hindsight's token budgets limit the result).
+max_hits = 12
+
 [dev]
 # Development mode. When true, child applications the Tauri shell launches are
 # started with their development conveniences enabled (e.g. the python-server

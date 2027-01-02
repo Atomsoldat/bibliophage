@@ -67,7 +67,7 @@ async def test_recall_maps_hits_to_document_ids() -> None:
     adapter = HindsightRecallAdapter(wrapper, FakeDb(existing_ids={"doc-1"}))
     hits = await adapter.recall("the query")
     assert wrapper.recall_calls == [("the query", True)]
-    assert hits == [
+    assert list(hits) == [
         RecallHit(
             document_id="doc-1",
             chunk_text="verbatim chunk",
@@ -162,6 +162,74 @@ async def test_recall_keeps_derived_memory_with_no_document_id() -> None:
     texts = {h.chunk_text for h in hits}
     assert "User is Zarbustibal; assistant is Lysander" in texts
     assert "rules text" in texts
+
+
+# ---- tune-hindsight-recall: max_hits cap + drop accounting ----------------
+
+
+@pytest.mark.unit
+async def test_recall_result_is_iterable_as_hits() -> None:
+    # Backward-friendly: the recall result yields hits when iterated, so
+    # existing `for hit in await recall(...)` callers keep working.
+    resp = _FakeResponse(
+        results=[_FakeResult("doc-1", "c", "chunk-1")],
+        chunks={"chunk-1": _FakeChunkData("c")},
+    )
+    adapter = HindsightRecallAdapter(FakeWrapper(resp), FakeDb(existing_ids={"doc-1"}))
+    out = await adapter.recall("q")
+    hits = list(out)
+    assert [h.document_id for h in hits] == ["doc-1"]
+    # And exposes drop accounting.
+    assert hasattr(out, "drops")
+
+
+@pytest.mark.unit
+async def test_recall_caps_kept_hits_at_max_hits_and_counts_overflow() -> None:
+    # With max_hits=2, keep the first 2 mapped hits; the rest are dropped and
+    # counted under the over-cap reason.
+    results = [_FakeResult(f"doc-{i}", f"c{i}", f"chunk-{i}") for i in range(5)]
+    chunks = {f"chunk-{i}": _FakeChunkData(f"c{i}") for i in range(5)}
+    resp = _FakeResponse(results=results, chunks=chunks)
+    existing = {f"doc-{i}" for i in range(5)}
+    adapter = HindsightRecallAdapter(
+        FakeWrapper(resp),
+        FakeDb(existing_ids=existing),
+        max_hits=2,
+    )
+    out = await adapter.recall("q")
+    hits = list(out)
+    assert len(hits) == 2
+    assert out.drops["over_max_hits"] == 3
+
+
+@pytest.mark.unit
+async def test_recall_counts_missing_document_drops() -> None:
+    resp = _FakeResponse(
+        results=[
+            _FakeResult("doc-gone", "orphan", "chunk-9"),
+            _FakeResult("doc-ok", "kept", "chunk-2"),
+        ],
+        chunks={"chunk-9": _FakeChunkData("orphan"), "chunk-2": _FakeChunkData("kept")},
+    )
+    adapter = HindsightRecallAdapter(FakeWrapper(resp), FakeDb(existing_ids={"doc-ok"}))
+    out = await adapter.recall("q")
+    assert [h.document_id for h in out] == ["doc-ok"]
+    assert out.drops["missing_document"] == 1
+
+
+@pytest.mark.unit
+async def test_recall_no_cap_when_max_hits_unset() -> None:
+    results = [_FakeResult(f"doc-{i}", f"c{i}", f"chunk-{i}") for i in range(5)]
+    chunks = {f"chunk-{i}": _FakeChunkData(f"c{i}") for i in range(5)}
+    resp = _FakeResponse(results=results, chunks=chunks)
+    adapter = HindsightRecallAdapter(
+        FakeWrapper(resp),
+        FakeDb(existing_ids={f"doc-{i}" for i in range(5)}),
+        max_hits=None,
+    )
+    out = await adapter.recall("q")
+    assert len(list(out)) == 5
+    assert out.drops.get("over_max_hits", 0) == 0
 
 
 # ---- chat source selection ------------------------------------------------

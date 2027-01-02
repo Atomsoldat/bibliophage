@@ -115,14 +115,46 @@ class HindsightClientWrapper:
     async def recall(self, query: str, *, include_chunks: bool = True) -> Any:
         """Query recall, returning the raw RecallResponse.
 
-        The caller (recall adapter) maps each result back to the owning
-        python-server document by `result.document_id`.
+        Forwards the configured ``[hindsight.recall]`` pass-through parameters
+        to ``arecall``, including only those the user set so unset ones use
+        Hindsight's own defaults. The caller (recall adapter) maps each result
+        back to the owning python-server document by `result.document_id`.
         """
+        kwargs = self._recall_kwargs()
         return await self._client.arecall(
             self._config.bank_id,
             query,
             include_chunks=include_chunks,
+            **kwargs,
         )
+
+    def _recall_kwargs(self) -> dict[str, Any]:
+        """Build the arecall keyword args from config, omitting unset fields.
+
+        A None scalar is omitted entirely; ``min_scores`` / ``rerank`` are
+        forwarded as dicts of only their set sub-fields, and omitted if empty.
+        """
+        r = self._config.recall
+        kwargs: dict[str, Any] = {}
+        for name in ("max_tokens", "budget", "max_chunk_tokens", "types", "prefer_observations"):
+            value = getattr(r, name)
+            if value is not None:
+                kwargs[name] = value
+        min_scores = {
+            stage: score
+            for stage in ("semantic", "keyword", "reranker", "final")
+            if (score := getattr(r.min_scores, stage)) is not None
+        }
+        if min_scores:
+            kwargs["min_scores"] = min_scores
+        rerank = {
+            flag: value
+            for flag in ("prune", "dedup")
+            if (value := getattr(r.rerank, flag)) is not None
+        }
+        if rerank:
+            kwargs["rerank"] = rerank
+        return kwargs
 
     async def delete(self, document_id: str) -> None:
         """Remove a document from the sidecar."""

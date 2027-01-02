@@ -216,6 +216,82 @@ _DEFAULT_DOCTYPE_STRATEGIES: dict[str, str] = {
 _DEFAULT_STRATEGY_NAME = "canon"
 _DEFAULT_CHAT_STRATEGY_NAME = "chat"
 
+# built in recall defaults.
+# This makes recall abstain on low-confidence queries and bound its size, rather than
+# running on Hindsight's wide-open defaults. Documented in bibliophage.toml and
+# reversible by blanking the values there.
+#   - reranker floor: the default reranker (hs-rerank-1) is a pointwise ONNX
+#     cross-encoder whose scores are normalized 0-1, so a reranker floor is
+#     valid and interpretable. (A rank-based reranker would 400 on this — switch
+#     the floor to `final` via config if you change rerankers.) The 0.15 value
+#     is a conservative starting point tuned empirically against the corpus;
+#     raise it to abstain more aggressively.
+_DEFAULT_RECALL_MIN_RERANKER = 0.15
+#   - kept-hit cap: bound how many hits feed the prompt regardless of Hindsight.
+# this is our dumb way of limiting the stuff ending up in the prompt
+_DEFAULT_RECALL_MAX_HITS = 12
+
+
+class HindsightMinScores(BaseSettings):
+    """Per-stage recall score floors, mirroring Hindsight's ``min_scores``.
+
+    ``semantic``/``keyword`` are retrieval-arm cutoffs; ``reranker``/``final``
+    are post-query per-result predicates — use the latter to make recall
+    abstain on low-confidence queries. Any field left None imposes no floor.
+    """
+
+    semantic: float | None = Field(default=None)
+    keyword: float | None = Field(default=None)
+    reranker: float | None = Field(default=None)
+    final: float | None = Field(default=None)
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+
+class HindsightRerank(BaseSettings):
+    """Hindsight recall ``rerank`` options. None = use the bank's config."""
+
+    prune: bool | None = Field(default=None)
+    dedup: bool | None = Field(default=None)
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+
+class HindsightRecallLocal(BaseSettings):
+    """bibliophage-side recall guard (NOT a Hindsight parameter).
+
+    ``max_hits`` caps how many mapped hits the adapter keeps after recall
+    returns; hindsight does not offer this out of the box 
+    (it fuses arms and returns by token budget, not a post-fusion top-N). We try to transparently
+    pass through hindsight's configuration otherwise, so this bit is separate.
+    """
+
+    max_hits: int | None = Field(default=_DEFAULT_RECALL_MAX_HITS)
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+
+class HindsightRecallConfig(BaseSettings):
+    """Recall-query controls. Pass-through fields mirror Hindsight's ``arecall``
+    parameters 1:1; only fields that are set are forwarded, so an unset field
+    uses Hindsight's own default. ``local`` is the bibliophage-side guard.
+    """
+
+    # Pass-through to arecall — None means "omit, let Hindsight default".
+    max_tokens: int | None = Field(default=None)
+    budget: str | None = Field(default=None)  # "low" | "mid" | "high"
+    max_chunk_tokens: int | None = Field(default=None)
+    types: list[str] | None = Field(default=None)
+    prefer_observations: bool | None = Field(default=None)
+    min_scores: HindsightMinScores = Field(
+        # Default: a reranker floor so off-topic queries abstain.
+        default_factory=lambda: HindsightMinScores(reranker=_DEFAULT_RECALL_MIN_RERANKER),
+    )
+    rerank: HindsightRerank = Field(default_factory=HindsightRerank)
+    local: HindsightRecallLocal = Field(default_factory=HindsightRecallLocal)
+
+    model_config = SettingsConfigDict(extra="ignore")
+
 
 class HindsightConfig(BaseSettings):
     """Hindsight retrieval-sidecar configuration.
@@ -257,6 +333,10 @@ class HindsightConfig(BaseSettings):
     # Names an entry in `strategies`; defaults to the dedicated "chat" strategy
     # (observations on), kept distinct from the document "notes" strategy.
     chat_strategy: str = Field(default=_DEFAULT_CHAT_STRATEGY_NAME)
+
+    # Recall-query controls: Hindsight pass-through knobs + the local max_hits
+    # guard, with shipped abstain/size defaults (tune-hindsight-recall).
+    recall: HindsightRecallConfig = Field(default_factory=HindsightRecallConfig)
 
     def strategy_for(self, document_type: str | None) -> tuple[str, str, bool]:
         """Resolve a document_type tag value to (strategy_name, extraction_mode,
